@@ -55,19 +55,26 @@ internal static class RunExecutionSql
     /// <summary>
     /// Finalizes a run — only while it is still Running AND owned by this instance, so an executor
     /// that lost the run (stopped, re-run, or failed by recovery) never overwrites its new state.
+    /// Totals + health counts are computed from the stored responses (so a continued run counts the
+    /// responses of every segment); DurationMs = wall-clock time since the run first started.
     /// </summary>
     public const string Complete =
-        "UPDATE Run SET Status = @Status, EndTime = @EndTime, DurationMs = @DurationMs, TotalRequest = @TotalRequest, "
-        + "PassCount = @PassCount, WarningCount = @WarningCount, FailedCount = @FailedCount "
+        "UPDATE Run SET Status = @Status, EndTime = @EndTime, "
+        + "DurationMs = CASE WHEN StartTime IS NULL THEN NULL ELSE DATEDIFF_BIG(MILLISECOND, StartTime, @EndTime) END, "
+        + "TotalRequest = (SELECT COUNT(1) FROM RunResponse WHERE RunId = @Id), "
+        + "PassCount = (SELECT COUNT(1) FROM RunResponse WHERE RunId = @Id AND ErrorMessage IS NULL AND StatusCode >= 200 AND StatusCode < 400 AND ISNULL(DurationMs, 0) <= 2000), "
+        + "WarningCount = (SELECT COUNT(1) FROM RunResponse WHERE RunId = @Id AND ErrorMessage IS NULL AND StatusCode >= 200 AND StatusCode < 400 AND DurationMs > 2000), "
+        + "FailedCount = (SELECT COUNT(1) FROM RunResponse WHERE RunId = @Id AND (ErrorMessage IS NOT NULL OR StatusCode IS NULL OR StatusCode >= 400)) "
         + "WHERE Id = @Id AND Status = 'Running' AND ExecutorInstance = @Instance;";
 
     /// <summary>
-    /// Queued → Running only (sets StartTime), right before execution begins, and claims the run for
+    /// Queued → Running only (sets StartTime unless a continued run already has one), right before
+    /// execution begins, and claims the run for
     /// this instance (owner + first heartbeat). Affects 0 rows if the run was cancelled (or otherwise
     /// finalized / claimed) while waiting in the queue — the worker then skips it.
     /// </summary>
     public const string MarkRunning =
-        "UPDATE Run SET Status = 'Running', StartTime = @StartTime, ExecutorInstance = @Instance, HeartbeatAt = SYSUTCDATETIME() "
+        "UPDATE Run SET Status = 'Running', StartTime = ISNULL(StartTime, @StartTime), ExecutorInstance = @Instance, HeartbeatAt = SYSUTCDATETIME() "
         + "WHERE Id = @Id AND Status = 'Queued';";
 
     /// <summary>
@@ -76,6 +83,21 @@ internal static class RunExecutionSql
     /// </summary>
     public const string Heartbeat =
         "UPDATE Run SET HeartbeatAt = SYSUTCDATETIME() WHERE Id = @Id AND Status = 'Running' AND ExecutorInstance = @Instance;";
+
+    /// <summary>
+    /// Takes the run back when ANOTHER instance running pre-ownership code finalized it (its startup
+    /// recovery fails every Running run; its executor can overwrite Failed/Completed) while this
+    /// instance is still alive: still the owner and the heartbeat is fresh. Current code never does
+    /// that — it only fails runs whose heartbeat is stale, and only the owner completes — and a user
+    /// Stop (Cancelled) or Re-run (Queued) is never reclaimed. 1 row = reclaimed.
+    /// </summary>
+    public const string Reclaim =
+        "UPDATE Run SET Status = 'Running', EndTime = NULL, HeartbeatAt = SYSUTCDATETIME() "
+        + "WHERE Id = @Id AND ExecutorInstance = @Instance AND Status IN ('Failed', 'Completed') "
+        + "  AND HeartbeatAt >= DATEADD(SECOND, -@StaleSeconds, SYSUTCDATETIME());";
+
+    /// <summary>Request ids that already have a stored response in the run (skipped when continuing).</summary>
+    public const string StoredRequestIds = "SELECT RequestId FROM RunResponse WHERE RunId = @RunId;";
 
     /// <summary>
     /// Inserts a response only while this instance still owns the Running run, and never twice for

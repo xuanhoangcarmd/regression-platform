@@ -61,6 +61,15 @@ public sealed class RunExecutor(
             ownershipCts.Cancel();
         }
 
+        // Stop beating BEFORE finalizing: a beat after our own Completed/Failed would otherwise look
+        // like a foreign overwrite and reclaim the run.
+        async Task FinishAsync(string status, CancellationToken token)
+        {
+            heartbeatCts.Cancel();
+            await heartbeat;
+            await executionRepository.CompleteRunAsync(runId, status, DateTime.UtcNow, token);
+        }
+
         try
         {
             var run = await executionRepository.GetExecutionInfoAsync(runId, cancellationToken);
@@ -71,7 +80,7 @@ public sealed class RunExecutor(
             }
 
             // Claim the run (Queued → Running, atomic). 0 rows = it was cancelled (or otherwise
-            // finalized) while waiting in the queue — nothing to execute.
+            // finalized / claimed elsewhere) while waiting in the queue — nothing to execute.
             if (!await executionRepository.TryMarkRunningAsync(runId, DateTime.UtcNow, cancellationToken))
             {
                 logger.LogInformation("Run {RunId} is no longer Queued (cancelled while waiting); skipping.", runId);
@@ -95,7 +104,7 @@ public sealed class RunExecutor(
                     runId,
                     run.Environment
                 );
-                await executionRepository.CompleteRunAsync(runId, "Failed", DateTime.UtcNow, stopwatch.ElapsedMilliseconds, 0, 0, 0, 0, cancellationToken);
+                await FinishAsync("Failed", cancellationToken);
                 return;
             }
 
@@ -117,6 +126,25 @@ public sealed class RunExecutor(
             // Track live progress in memory (not persisted).
             progressTracker.Start(runId, requests.Count);
 
+            // Continue: requests that already have a stored response (from an earlier, interrupted
+            // segment of this run) are counted as done and not executed again.
+            var stored = await executionRepository.GetStoredRequestIdsAsync(runId, cancellationToken);
+            if (stored.Count > 0)
+            {
+                var remaining = requests.Where(request => !stored.Contains(request.RequestId)).ToList();
+                for (var i = 0; i < requests.Count - remaining.Count; i++)
+                {
+                    progressTracker.Increment(runId);
+                }
+                logger.LogInformation(
+                    "Run {RunId}: continuing — {Done} request(s) already stored, {Remaining} to run.",
+                    runId,
+                    requests.Count - remaining.Count,
+                    remaining.Count
+                );
+                requests = remaining;
+            }
+
             var client = httpClientFactory.CreateClient(HttpClientName);
             var counts = new HealthCounts();
 
@@ -125,14 +153,23 @@ public sealed class RunExecutor(
             async Task ProcessAsync(RunnableRequest request)
             {
                 var response = await ExecuteRequestAsync(client, runId, baseUrl, environmentHeaders, request, cancellationToken);
-                var stored = await executionRepository.InsertResponseAsync(response, cancellationToken);
-                if (stored == ResponseInsertResult.NotOwner)
+                var outcome = await executionRepository.InsertResponseAsync(response, cancellationToken);
+                if (outcome == ResponseInsertResult.NotOwner)
                 {
-                    LoseOwnership();
-                    cancellationToken.ThrowIfCancellationRequested();
+                    // Possibly an older-code instance just finalized the run: reclaim it and retry once.
+                    if (await executionRepository.HeartbeatAsync(runId, StaleAfter, cancellationToken) == HeartbeatResult.Reclaimed)
+                    {
+                        logger.LogWarning("Run {RunId} was finalized by another instance while running here; reclaimed.", runId);
+                        outcome = await executionRepository.InsertResponseAsync(response, cancellationToken);
+                    }
+                    if (outcome == ResponseInsertResult.NotOwner)
+                    {
+                        LoseOwnership();
+                        cancellationToken.ThrowIfCancellationRequested();
+                    }
                 }
                 progressTracker.Increment(runId);
-                if (stored == ResponseInsertResult.Duplicate)
+                if (outcome == ResponseInsertResult.Duplicate)
                 {
                     logger.LogWarning("Run {RunId}: request {RequestId} already has a response; skipped.", runId, request.RequestId);
                     return;
@@ -183,10 +220,9 @@ public sealed class RunExecutor(
             }
 
             stopwatch.Stop();
-            await executionRepository.CompleteRunAsync(
-                runId, "Completed", DateTime.UtcNow, stopwatch.ElapsedMilliseconds, requests.Count, counts.Pass, counts.Warning, counts.Failed, cancellationToken);
+            await FinishAsync("Completed", cancellationToken);
             logger.LogInformation(
-                "Run {RunId} completed: {Total} request(s) (pass {Pass}, warning {Warning}, failed {Failed}) in {Elapsed}ms.",
+                "Run {RunId} completed: {Total} request(s) executed now (pass {Pass}, warning {Warning}, failed {Failed}) in {Elapsed}ms.",
                 runId, requests.Count, counts.Pass, counts.Warning, counts.Failed, stopwatch.ElapsedMilliseconds);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -208,7 +244,7 @@ public sealed class RunExecutor(
         {
             stopwatch.Stop();
             logger.LogError(ex, "Run {RunId} failed during execution.", runId);
-            await executionRepository.CompleteRunAsync(runId, "Failed", DateTime.UtcNow, stopwatch.ElapsedMilliseconds, 0, 0, 0, 0, CancellationToken.None);
+            await FinishAsync("Failed", CancellationToken.None);
         }
         finally
         {
@@ -221,8 +257,9 @@ public sealed class RunExecutor(
     }
 
     /// <summary>
-    /// Refreshes the run's heartbeat every <see cref="HeartbeatInterval"/> until cancelled. When a beat
-    /// finds the run no longer Running under this instance, calls <paramref name="onLost"/> and ends.
+    /// Refreshes the run's heartbeat every <see cref="HeartbeatInterval"/> until cancelled (reclaiming
+    /// the run if an older-code instance finalized it meanwhile). When a beat finds the run lost
+    /// (stopped / re-run / failed as stale), calls <paramref name="onLost"/> and ends.
     /// A transient DB error only skips that beat (the next one retries).
     /// </summary>
     private async Task RunHeartbeatAsync(long runId, Action onLost, CancellationToken cancellationToken)
@@ -234,10 +271,15 @@ public sealed class RunExecutor(
             {
                 try
                 {
-                    if (!await executionRepository.HeartbeatAsync(runId, cancellationToken))
+                    var result = await executionRepository.HeartbeatAsync(runId, StaleAfter, cancellationToken);
+                    if (result == HeartbeatResult.Lost)
                     {
                         onLost();
                         return;
+                    }
+                    if (result == HeartbeatResult.Reclaimed)
+                    {
+                        logger.LogWarning("Run {RunId} was finalized by another instance while running here; reclaimed.", runId);
                     }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)

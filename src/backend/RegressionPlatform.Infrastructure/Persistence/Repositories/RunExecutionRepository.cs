@@ -95,17 +95,38 @@ public sealed class RunExecutionRepository(IDbConnectionFactory connectionFactor
         };
     }
 
-    public async Task<bool> HeartbeatAsync(long runId, CancellationToken cancellationToken)
+    public async Task<HeartbeatResult> HeartbeatAsync(long runId, TimeSpan staleAfter, CancellationToken cancellationToken)
     {
         using var connection = connectionFactory.CreateConnection();
-        var rows = await connection.ExecuteAsync(
+        var beat = await connection.ExecuteAsync(
             new CommandDefinition(
                 RunExecutionSql.Heartbeat,
                 new { Id = runId, Instance = executorIdentity.InstanceId },
                 cancellationToken: cancellationToken
             )
         );
-        return rows > 0;
+        if (beat > 0)
+        {
+            return HeartbeatResult.Alive;
+        }
+
+        var reclaimed = await connection.ExecuteAsync(
+            new CommandDefinition(
+                RunExecutionSql.Reclaim,
+                new { Id = runId, Instance = executorIdentity.InstanceId, StaleSeconds = (int)staleAfter.TotalSeconds },
+                cancellationToken: cancellationToken
+            )
+        );
+        return reclaimed > 0 ? HeartbeatResult.Reclaimed : HeartbeatResult.Lost;
+    }
+
+    public async Task<IReadOnlySet<long>> GetStoredRequestIdsAsync(long runId, CancellationToken cancellationToken)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        var ids = await connection.QueryAsync<long>(
+            new CommandDefinition(RunExecutionSql.StoredRequestIds, new { RunId = runId }, cancellationToken: cancellationToken)
+        );
+        return ids.ToHashSet();
     }
 
     public async Task<RunnableRequest?> GetRunnableRequestAsync(long requestId, CancellationToken cancellationToken)
@@ -196,34 +217,14 @@ public sealed class RunExecutionRepository(IDbConnectionFactory connectionFactor
         return ids.ToList();
     }
 
-    public async Task CompleteRunAsync(
-        long runId,
-        string status,
-        DateTime endTime,
-        long durationMs,
-        int totalRequest,
-        int passCount,
-        int warningCount,
-        int failedCount,
-        CancellationToken cancellationToken
-    )
+    public async Task CompleteRunAsync(long runId, string status, DateTime endTime, CancellationToken cancellationToken)
     {
         using var connection = connectionFactory.CreateConnection();
         await connection.ExecuteAsync(
             new CommandDefinition(
                 RunExecutionSql.Complete,
-                new
-                {
-                    Id = runId,
-                    Status = status,
-                    EndTime = endTime,
-                    DurationMs = durationMs,
-                    TotalRequest = totalRequest,
-                    PassCount = passCount,
-                    WarningCount = warningCount,
-                    FailedCount = failedCount,
-                    Instance = executorIdentity.InstanceId,
-                },
+                new { Id = runId, Status = status, EndTime = endTime, Instance = executorIdentity.InstanceId },
+                commandTimeout: 120,
                 cancellationToken: cancellationToken
             )
         );

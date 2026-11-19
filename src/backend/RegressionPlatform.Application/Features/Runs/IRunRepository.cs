@@ -72,6 +72,13 @@ public interface IRunRepository
     /// </summary>
     Task<bool> ResetForRerunAsync(long id, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Continue: moves a Failed / Cancelled run back to Queued, keeping its stored responses (the
+    /// executor then runs only the requests without one). Returns false if the run was not
+    /// Failed / Cancelled (nothing is changed).
+    /// </summary>
+    Task<bool> MarkResumedAsync(long id, CancellationToken cancellationToken);
+
     /// <summary>True if this run is referenced (as baseline/current) by any compare job or result.</summary>
     Task<bool> HasCompareAsync(long id, CancellationToken cancellationToken);
 

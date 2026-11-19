@@ -32,10 +32,14 @@ public interface IRunExecutionRepository
     Task<ResponseInsertResult> InsertResponseAsync(DomainEntities.RunResponse response, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Owner heartbeat for a Running run. False = this instance no longer owns it (stopped from any
-    /// instance, re-run, or failed by recovery) and the executor must stop.
+    /// Owner heartbeat for a Running run. Reclaims the run when an instance running older code
+    /// finalized it while this owner is alive (see <see cref="HeartbeatResult"/>); Lost = stopped,
+    /// re-run or failed for a stale heartbeat — the executor must stop.
     /// </summary>
-    Task<bool> HeartbeatAsync(long runId, CancellationToken cancellationToken);
+    Task<HeartbeatResult> HeartbeatAsync(long runId, TimeSpan staleAfter, CancellationToken cancellationToken);
+
+    /// <summary>Request ids that already have a stored response in the run (skipped when continuing).</summary>
+    Task<IReadOnlySet<long>> GetStoredRequestIdsAsync(long runId, CancellationToken cancellationToken);
 
     /// <summary>One request's definition (method/endpoint/headers/query/body) by id, or null if gone.</summary>
     Task<RunnableRequest?> GetRunnableRequestAsync(long requestId, CancellationToken cancellationToken);
@@ -73,15 +77,6 @@ public interface IRunExecutionRepository
     /// Finalizes a run (Completed/Failed) with timing, totals, and execution-health counts — only if it
     /// is still Running under this instance (a lost run is never overwritten).
     /// </summary>
-    Task CompleteRunAsync(
-        long runId,
-        string status,
-        DateTime endTime,
-        long durationMs,
-        int totalRequest,
-        int passCount,
-        int warningCount,
-        int failedCount,
-        CancellationToken cancellationToken
-    );
+    /// <remarks>Totals + health counts are computed from the stored responses; DurationMs from StartTime.</remarks>
+    Task CompleteRunAsync(long runId, string status, DateTime endTime, CancellationToken cancellationToken);
 }

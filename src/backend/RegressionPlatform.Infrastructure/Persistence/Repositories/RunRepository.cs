@@ -241,6 +241,15 @@ public sealed class RunRepository(IDbConnectionFactory connectionFactory, IRunEx
         return true;
     }
 
+    public async Task<bool> MarkResumedAsync(long id, CancellationToken cancellationToken)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        var rows = await connection.ExecuteAsync(
+            new CommandDefinition(RunSql.MarkResumed, new { Id = id, Instance = executorIdentity.InstanceId }, cancellationToken: cancellationToken)
+        );
+        return rows > 0;
+    }
+
     public async Task<bool> HasCompareAsync(long id, CancellationToken cancellationToken)
     {
         using var connection = connectionFactory.CreateConnection();

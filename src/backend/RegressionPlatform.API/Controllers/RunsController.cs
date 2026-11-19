@@ -5,6 +5,7 @@ using RegressionPlatform.Application.Features.Runs.Commands.CreateRun;
 using RegressionPlatform.Application.Features.Runs.Commands.DeleteRun;
 using RegressionPlatform.Application.Features.Runs.Commands.RerunRequest;
 using RegressionPlatform.Application.Features.Runs.Commands.RerunRun;
+using RegressionPlatform.Application.Features.Runs.Commands.ResumeRun;
 using RegressionPlatform.Application.Features.Runs.Commands.StartRun;
 using RegressionPlatform.Application.Features.Runs.Commands.StopRun;
 using RegressionPlatform.Application.Features.Runs.Commands.UpdateRun;
@@ -163,6 +164,20 @@ public sealed class RunsController(ISender sender) : ApiControllerBase
         [FromQuery] string projectId,
         CancellationToken cancellationToken
     ) => HandleResult(await sender.Send(new RerunRunCommand(projectId, id), cancellationToken));
+
+    /// <summary>
+    /// Continue a Failed / Cancelled run: keeps its responses and runs only the requests without one.
+    /// Returns 204; 409 when the run is not Failed / Cancelled or is used in a compare.
+    /// </summary>
+    [HttpPost("{id:long}/resume")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ResumeRun(
+        long id,
+        [FromQuery] string projectId,
+        CancellationToken cancellationToken
+    ) => HandleResult(await sender.Send(new ResumeRunCommand(projectId, id), cancellationToken));
 
     /// <summary>Stop a running run (marks it Cancelled and aborts the background execution). Returns 204.</summary>
     [HttpPost("{id:long}/stop")]

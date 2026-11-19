@@ -141,6 +141,15 @@ internal static class RunSql
         + "PassCount = NULL, WarningCount = NULL, FailedCount = NULL, ExecutorInstance = @Instance, HeartbeatAt = NULL "
         + "WHERE Id = @Id AND Status IN ('Completed', 'Failed', 'Cancelled');";
 
+    /// <summary>
+    /// Failed / Cancelled → Queued to continue the run: its stored responses are kept and the executor
+    /// only runs the requests that have none. StartTime is kept (DurationMs is recomputed on completion).
+    /// </summary>
+    public const string MarkResumed =
+        "UPDATE Run SET Status = 'Queued', EndTime = NULL, PassCount = NULL, WarningCount = NULL, FailedCount = NULL, "
+        + "ExecutorInstance = @Instance, HeartbeatAt = NULL "
+        + "WHERE Id = @Id AND Status IN ('Failed', 'Cancelled');";
+
     /// <summary>Removes a run's captured responses (re-run reset).</summary>
     public const string DeleteResponses = "DELETE FROM RunResponse WHERE RunId = @Id;";
 
