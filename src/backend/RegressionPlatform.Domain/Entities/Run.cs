@@ -8,6 +8,8 @@ public class Run
     /// <summary>The dataset whose requests this run executes.</summary>
     public int DatasetId { get; set; }
     public string Title { get; set; } = string.Empty;
+    /// <summary>Sprint the run belongs to (free text, e.g. "SP-03"); null only for runs created before the column.</summary>
+    public string? Sprint { get; set; }
     public string? Description { get; set; }
     public string Environment { get; set; } = string.Empty;
     public string RunType { get; set; } = string.Empty;

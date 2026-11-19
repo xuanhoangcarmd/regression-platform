@@ -17,6 +17,7 @@ public sealed record ApiRunStatistic(
 public sealed record RunDetailResponse(
     long Id,
     string Title,
+    string? Sprint,
     string? Description,
     string Environment,
     string RunType,

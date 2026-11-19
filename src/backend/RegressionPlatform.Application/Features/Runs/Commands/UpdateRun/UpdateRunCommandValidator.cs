@@ -9,6 +9,7 @@ public sealed class UpdateRunCommandValidator : AbstractValidator<UpdateRunComma
         RuleFor(x => x.RunId).GreaterThan(0);
         RuleFor(x => x.DatasetId).GreaterThan(0);
         RuleFor(x => x.Title).NotEmpty().MaximumLength(300);
+        RuleFor(x => x.Sprint).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Environment).NotEmpty().MaximumLength(20);
         RuleFor(x => x.RunType).NotEmpty().MaximumLength(20);
         RuleFor(x => x.RequestLimitPerApi).GreaterThan(0).When(x => x.RequestLimitPerApi.HasValue);

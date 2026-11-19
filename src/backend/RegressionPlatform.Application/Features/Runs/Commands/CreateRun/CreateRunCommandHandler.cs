@@ -40,6 +40,7 @@ public sealed class CreateRunCommandHandler(
             ProjectId = projectId.Value,
             DatasetId = request.DatasetId,
             Title = request.Title,
+            Sprint = request.Sprint.Trim(),
             Description = request.Description,
             Environment = request.Environment,
             RunType = request.RunType,
