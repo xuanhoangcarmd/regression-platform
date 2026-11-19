@@ -60,6 +60,7 @@ export class RunListPageComponent {
   protected readonly pageNumber = this.service.pageNumber;
   protected readonly pageSize = this.service.pageSize;
   protected readonly datasetOptions = this.service.datasetOptions;
+  protected readonly latestSprint = this.service.latestSprint;
 
   protected readonly createOpen = signal(false);
 
