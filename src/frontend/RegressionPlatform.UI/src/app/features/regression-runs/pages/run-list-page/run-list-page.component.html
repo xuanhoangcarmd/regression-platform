@@ -12,16 +12,39 @@
   class="flex flex-col overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest shadow-sm"
 >
   <!-- Toolbar -->
-  <div class="flex flex-col gap-4 border-b border-outline-variant p-4 md:flex-row md:items-center">
-    <div class="flex-1">
-      <app-input [formControl]="searchControl" [icon]="searchIcon" placeholder="Search by name / description..." />
-    </div>
-    <div class="flex items-center gap-2">
-      <span class="whitespace-nowrap text-body-sm text-secondary">Status</span>
-      <app-select [formControl]="statusControl" [options]="statusOptions" />
+  <div class="flex flex-col gap-3 border-b border-outline-variant p-4">
+    <app-input [formControl]="searchControl" [icon]="searchIcon" placeholder="Search by name / sprint / dataset / description..." />
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div class="flex items-center gap-2">
+        <span class="whitespace-nowrap text-body-sm text-secondary">Environment</span>
+        <app-select [formControl]="environmentControl" [options]="environmentOptions()" />
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="whitespace-nowrap text-body-sm text-secondary">Sprint</span>
+        <app-select [formControl]="sprintControl" [options]="sprintOptions()" />
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="whitespace-nowrap text-body-sm text-secondary">API</span>
+        <app-select [formControl]="apiControl" [options]="apiFilterOptions()" />
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="whitespace-nowrap text-body-sm text-secondary">Dataset</span>
+        <app-select [formControl]="datasetControl" [options]="datasetFilterOptions()" />
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="whitespace-nowrap text-body-sm text-secondary">Status</span>
+        <app-select [formControl]="statusControl" [options]="statusOptions" />
+      </div>
     </div>
   </div>
-  <app-data-table [columns]="columns" [rows]="runs()" emptyMessage="No runs yet.">
+  <app-data-table
+    [columns]="columns"
+    [rows]="runs()"
+    sortKey="createdDate"
+    [sortDirection]="createdSortDir()"
+    (sortChange)="onSort($event)"
+    emptyMessage="No runs found."
+  >
     <ng-template appCell="id" let-row>
       <span class="text-code-sm font-code-sm font-medium text-primary">{{ displayRunId(asRun(row).id) }}</span>
     </ng-template>
@@ -38,6 +61,12 @@
           }
           {{ asRun(row).title }}
         </span>
+        @if (asRun(row).datasetName) {
+          <span class="flex items-center gap-1 text-body-sm text-secondary" title="Dataset">
+            <mat-icon class="!h-4 !w-4 text-[16px]">{{ datasetIcon }}</mat-icon>
+            {{ asRun(row).datasetName }}
+          </span>
+        }
         @if (asRun(row).description) {
           <span class="text-body-sm text-secondary">{{ asRun(row).description }}</span>
         }
@@ -48,10 +77,6 @@
       <div class="flex justify-center">
         <app-status-badge [label]="asRun(row).environment" [tone]="environmentTone(asRun(row).environment)" />
       </div>
-    </ng-template>
-
-    <ng-template appCell="runType" let-row>
-      <span class="text-body-sm text-on-surface">{{ asRun(row).runType }}</span>
     </ng-template>
 
     <!-- Health: "running" while running, else green/amber/red pass-changed-fail bar. -->
