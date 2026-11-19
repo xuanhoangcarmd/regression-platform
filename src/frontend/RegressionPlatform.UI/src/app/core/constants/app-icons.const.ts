@@ -58,6 +58,8 @@ export const AppIconsConstants = {
   filter: 'filter_list',
   refresh: 'refresh',
   download: 'download',
+  /** API language (configuration language header, run language override). */
+  language: 'translate',
   upload: 'upload_file',
   more: 'more_vert',
   close: 'close',

@@ -13,5 +13,7 @@ public sealed record CreateRunRequest(
     int? RequestLimitPerApi,
     IReadOnlyList<int>? ApiIds,
     int? MaxParallelApis,
-    int? MaxParallelRequestsPerApi
+    int? MaxParallelRequestsPerApi,
+    // Optional language override for the configuration's language header (null = use config).
+    string? Language = null
 );

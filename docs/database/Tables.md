@@ -81,6 +81,7 @@ A regression run (execution).
 | `TotalRequest` | `int` | NULL |
 | `CreatedDate` | `datetime2` | DEFAULT `getutcdate()` |
 | `Sprint` | `nvarchar(100)` | NULL (only for runs created before it); required by the API on create / edit / re-run. Free text, e.g. `SP-03`. Index `IX_Run_Project_Sprint` (ProjectId, Sprint) (`20261119_AddRunSprint.sql`) |
+| `Language` | `nvarchar(50)` | NULL = use the configuration. When set, sent as the value of the environment's header marked `IsLanguage` (overrides it, also over a same-named request header) (`20261119_AddRunLanguage.sql`) |
 | `ExecutorInstance` | `nvarchar(200)` | NULL; API process that owns the run (`<node>\|<pid>\|<id>`), set on Start / Re-run and when an executor claims it (`20261119_AddRunExecutorOwnership.sql`) |
 | `HeartbeatAt` | `datetime2(3)` | NULL; refreshed by the owning executor every ~20 s while Running. Recovery fails a Running run only when this is older than 2 min, so instances sharing the DB don't fail each other's runs |
 
@@ -280,6 +281,7 @@ Headers applied to every request in a configuration's environment.
 | `HeaderValue` | `nvarchar(2000)` | NULL — plaintext, **non-secret only** |
 | `SecretValueEncrypted` | `varbinary(MAX)` | NULL — AES ciphertext, **secret only** (never plaintext) |
 | `IsSecret` | `bit` | DEFAULT 0 |
+| `IsLanguage` | `bit` | DEFAULT 0 (`DF_ProjectConfigurationHeader_IsLanguage`). Marks the header carrying the API language; a run's `Language` overrides its value. At most one per configuration — filtered unique index `UX_ProjectConfigurationHeader_Language` (ConfigurationId) WHERE IsLanguage = 1 (`20261119_AddRunLanguage.sql`) |
 | `CreatedDate` | `datetime2` | DEFAULT `getutcdate()` |
 | `UpdatedDate` | `datetime2` | NULL |
 

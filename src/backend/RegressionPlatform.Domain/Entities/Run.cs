@@ -11,6 +11,11 @@ public class Run
     /// <summary>Sprint the run belongs to (free text, e.g. "SP-03"); null only for runs created before the column.</summary>
     public string? Sprint { get; set; }
     public string? Description { get; set; }
+    /// <summary>
+    /// API language override (e.g. "en", "es"): sent in the configuration header marked IsLanguage
+    /// instead of its configured value. Null = use the configuration's value.
+    /// </summary>
+    public string? Language { get; set; }
     public string Environment { get; set; } = string.Empty;
     public string RunType { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;

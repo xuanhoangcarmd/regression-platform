@@ -16,7 +16,8 @@ internal static class RunSql
         + "            OR EXISTS (SELECT 1 FROM CompareResult cr WHERE cr.RunAId = Run.Id OR cr.RunBId = Run.Id) "
         + "          THEN 1 ELSE 0 END AS BIT) AS HasCompare, "
         + "Sprint, DatasetId, "
-        + "(SELECT d.Name FROM Dataset d WHERE d.Id = Run.DatasetId) AS DatasetName";
+        + "(SELECT d.Name FROM Dataset d WHERE d.Id = Run.DatasetId) AS DatasetName, "
+        + "Language";
 
     public const string GetByProject =
         $"SELECT {Columns} FROM Run WHERE ProjectId = @ProjectId ORDER BY CreatedDate DESC, Id DESC;";
@@ -48,7 +49,7 @@ internal static class RunSql
         + "FROM Run WHERE ProjectId = @ProjectId AND Id IN @Ids;";
 
     public const string GetEntityById =
-        "SELECT Id, ProjectId, DatasetId, Title, Sprint, Description, Environment, RunType, Status, RequestLimitPerApi, "
+        "SELECT Id, ProjectId, DatasetId, Title, Sprint, Language, Description, Environment, RunType, Status, RequestLimitPerApi, "
         + "MaxParallelApis, MaxParallelRequestsPerApi, TotalRequest, "
         + "PassCount, WarningCount, FailedCount, DurationMs, StartTime, EndTime, CreatedDate FROM Run WHERE Id = @Id;";
 
@@ -57,7 +58,7 @@ internal static class RunSql
 
     /// <summary>Updates an editable (Pending) run's fields. Affects 0 rows if the run isn't Pending.</summary>
     public const string Update =
-        "UPDATE Run SET DatasetId = @DatasetId, Title = @Title, Sprint = @Sprint, Description = @Description, Environment = @Environment, "
+        "UPDATE Run SET DatasetId = @DatasetId, Title = @Title, Sprint = @Sprint, Language = @Language, Description = @Description, Environment = @Environment, "
         + "RunType = @RunType, RequestLimitPerApi = @RequestLimitPerApi, MaxParallelApis = @MaxParallelApis, "
         + "MaxParallelRequestsPerApi = @MaxParallelRequestsPerApi WHERE Id = @Id AND Status = 'Pending';";
 
@@ -65,7 +66,7 @@ internal static class RunSql
 
     /// <summary>Applies new settings during a re-run reset (the status guard is in <see cref="ResetForRerun"/>).</summary>
     public const string UpdateSettings =
-        "UPDATE Run SET DatasetId = @DatasetId, Title = @Title, Sprint = @Sprint, Description = @Description, Environment = @Environment, "
+        "UPDATE Run SET DatasetId = @DatasetId, Title = @Title, Sprint = @Sprint, Language = @Language, Description = @Description, Environment = @Environment, "
         + "RunType = @RunType, RequestLimitPerApi = @RequestLimitPerApi, MaxParallelApis = @MaxParallelApis, "
         + "MaxParallelRequestsPerApi = @MaxParallelRequestsPerApi WHERE Id = @Id;";
 
@@ -191,10 +192,10 @@ internal static class RunSql
         "DELETE FROM RunResponse WHERE RunId = @Id;\n" + "DELETE FROM Run WHERE Id = @Id;";
 
     public const string Insert =
-        "INSERT INTO Run (ProjectId, DatasetId, Title, Sprint, Description, Environment, RunType, Status, RequestLimitPerApi, "
+        "INSERT INTO Run (ProjectId, DatasetId, Title, Sprint, Language, Description, Environment, RunType, Status, RequestLimitPerApi, "
         + "MaxParallelApis, MaxParallelRequestsPerApi, TotalRequest, CreatedDate) "
         + "OUTPUT INSERTED.Id "
-        + "VALUES (@ProjectId, @DatasetId, @Title, @Sprint, @Description, @Environment, @RunType, @Status, @RequestLimitPerApi, "
+        + "VALUES (@ProjectId, @DatasetId, @Title, @Sprint, @Language, @Description, @Environment, @RunType, @Status, @RequestLimitPerApi, "
         + "@MaxParallelApis, @MaxParallelRequestsPerApi, @TotalRequest, SYSUTCDATETIME());";
 
     public const string InsertApi = "INSERT INTO RunApi (RunId, ApiId) VALUES (@RunId, @ApiId);";

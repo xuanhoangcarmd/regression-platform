@@ -45,7 +45,8 @@ public sealed class GetRunByIdQueryHandler(IRunRepository repository, IProjectRe
             run.DurationMs,
             run.CreatedDate,
             statistics.Count,
-            statistics
+            statistics,
+            run.Language
         );
 
         return Result<RunDetailResponse>.Success(detail);

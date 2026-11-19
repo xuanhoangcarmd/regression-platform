@@ -14,6 +14,8 @@ public class ProjectConfigurationHeader
     public string? HeaderValue { get; set; }
     public byte[]? SecretValueEncrypted { get; set; }
     public bool IsSecret { get; set; }
+    /// <summary>True for the header that carries the API language (a run's Language overrides its value).</summary>
+    public bool IsLanguage { get; set; }
     public DateTime CreatedDate { get; set; }
     public DateTime? UpdatedDate { get; set; }
 }

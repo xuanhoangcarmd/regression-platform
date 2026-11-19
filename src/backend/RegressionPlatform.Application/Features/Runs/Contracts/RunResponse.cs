@@ -25,7 +25,9 @@ public sealed record RunResponse(
     string? Sprint,
     /// <summary>Dataset the run executes (null only if it no longer exists).</summary>
     int? DatasetId,
-    string? DatasetName
+    string? DatasetName,
+    // Language override for the configuration's language header; null = the configured value is used.
+    string? Language
 )
 {
     /// <summary>

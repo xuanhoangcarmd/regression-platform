@@ -19,5 +19,7 @@ public sealed record CreateRunCommand(
     int? RequestLimitPerApi,
     IReadOnlyList<int> ApiIds,
     int MaxParallelApis = 1,
-    int MaxParallelRequestsPerApi = 1
+    int MaxParallelRequestsPerApi = 1,
+    /// <summary>Language override for the configuration's language header; null/empty = use the configured value.</summary>
+    string? Language = null
 ) : IRequest<Result<RunResponse>>;

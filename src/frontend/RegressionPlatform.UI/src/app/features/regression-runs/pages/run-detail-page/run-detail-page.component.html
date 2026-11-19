@@ -82,6 +82,13 @@
             >Sprint {{ run.sprint }}</span
           >
         }
+        @if (run.language) {
+          <span
+            class="rounded-md bg-surface-container-high px-2 py-0.5 text-label-xs font-label-xs text-on-surface"
+            title="Language override (sent in the configuration's language header)"
+            >Language {{ run.language }}</span
+          >
+        }
       </div>
       <div class="flex items-center gap-2 self-start">
       @if (canResume(run.status)) {

@@ -48,10 +48,15 @@
       <span class="font-title-sm text-title-sm text-on-surface">Header Configuration</span>
 
       @if (headers.length > 0) {
-        <div class="hidden grid-cols-[1fr_1fr_auto_auto] gap-3 sm:grid">
+        <div class="hidden grid-cols-[1fr_1fr_auto_auto_auto] gap-3 sm:grid">
           <span class="text-label-xs font-label-xs uppercase text-secondary">Key</span>
           <span class="text-label-xs font-label-xs uppercase text-secondary">Value</span>
           <span class="w-[88px] text-center text-label-xs font-label-xs uppercase text-secondary">Secret</span>
+          <span
+            class="w-[88px] cursor-help text-center text-label-xs font-label-xs uppercase text-secondary"
+            title="The header that carries the API language. A run's Language overrides its value."
+            >Language</span
+          >
           <span class="w-9"></span>
         </div>
       } @else {
@@ -60,7 +65,7 @@
 
       <div formArrayName="headers" class="flex flex-col gap-3">
         @for (header of headers.controls; track $index) {
-          <div [formGroupName]="$index" class="grid grid-cols-[1fr_1fr_auto_auto] items-start gap-3">
+          <div [formGroupName]="$index" class="grid grid-cols-[1fr_1fr_auto_auto_auto] items-start gap-3">
             <app-input
               formControlName="key"
               placeholder="e.g. x-API-Key"
@@ -97,6 +102,24 @@
               } @else {
                 <app-toggle formControlName="secret" ariaLabel="Mark header as secret" />
               }
+            </div>
+
+            <!-- Language marker: one per environment (a run's Language overrides this header's value). -->
+            <div class="flex h-9 w-[88px] items-center justify-center">
+              <button
+                type="button"
+                (click)="toggleLanguage($index)"
+                [attr.aria-pressed]="header.controls.language.value"
+                [title]="header.controls.language.value ? languageMarkedTitle : languageUnmarkedTitle"
+                class="flex h-8 w-8 items-center justify-center rounded-full transition-colors"
+                [class.bg-primary-container]="header.controls.language.value"
+                [class.text-on-primary-container]="header.controls.language.value"
+                [class.text-slate-400]="!header.controls.language.value"
+                [class.hover:bg-surface-container-low]="!header.controls.language.value"
+                [class.hover:text-primary]="!header.controls.language.value"
+              >
+                <mat-icon class="text-[18px]">{{ languageIcon }}</mat-icon>
+              </button>
             </div>
 
             <button

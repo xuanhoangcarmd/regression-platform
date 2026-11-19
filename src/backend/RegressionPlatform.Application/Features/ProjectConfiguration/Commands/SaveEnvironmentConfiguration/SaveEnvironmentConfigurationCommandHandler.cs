@@ -50,6 +50,7 @@ public sealed class SaveEnvironmentConfigurationCommandHandler(
             {
                 HeaderKey = input.Key.Trim(),
                 IsSecret = input.IsSecret,
+                IsLanguage = input.IsLanguage,
             };
 
             if (input.IsSecret)

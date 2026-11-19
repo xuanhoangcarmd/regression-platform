@@ -29,6 +29,8 @@ type HeaderForm = FormGroup<{
   key: FormControl<string>;
   value: FormControl<string>;
   secret: FormControl<boolean>;
+  /** Marks the header carrying the API language (at most one per environment). */
+  language: FormControl<boolean>;
   /** UI-only: false = value is masked (stored secret); true = plaintext, editable & visible. */
   editing: FormControl<boolean>;
   /** UI-only: a value is stored on the server (drives masking for secrets). */
@@ -58,6 +60,9 @@ export class ConfigurationsPageComponent {
 
   protected readonly deleteIcon = AppIconsConstants.delete;
   protected readonly addIcon = AppIconsConstants.add;
+  protected readonly languageIcon = AppIconsConstants.language;
+  protected readonly languageMarkedTitle = "Language header — a run's Language overrides this value. Click to unmark.";
+  protected readonly languageUnmarkedTitle = 'Mark as the language header';
 
   // http(s) URL; header names use the RFC 7230 token charset (no spaces).
   private static readonly urlPattern = /^https?:\/\/.+/i;
@@ -110,12 +115,25 @@ export class ConfigurationsPageComponent {
   }
 
   protected addHeader(): void {
-    this.headers.push(this.headerGroup({ key: '', value: '', secret: false, hasValue: false, editing: true }));
+    this.headers.push(
+      this.headerGroup({ key: '', value: '', secret: false, language: false, hasValue: false, editing: true }),
+    );
     this.saved.set(false);
   }
 
   protected removeHeader(index: number): void {
     this.headers.removeAt(index);
+    this.saved.set(false);
+  }
+
+  /**
+   * Marks (or unmarks) the header that carries the API language. Only one header can be the language
+   * header, so marking one clears the others. A run's Language then overrides this header's value.
+   */
+  protected toggleLanguage(index: number): void {
+    const marking = !this.headers.at(index).controls.language.value;
+    this.headers.controls.forEach((group, i) => group.controls.language.setValue(marking && i === index));
+    this.form.markAsDirty();
     this.saved.set(false);
   }
 
@@ -210,6 +228,7 @@ export class ConfigurationsPageComponent {
         key: header.key,
         value: header.value,
         secret: header.secret,
+        language: header.language,
         hasValue: header.hasValue,
         editing: header.editing,
       })),
@@ -225,7 +244,13 @@ export class ConfigurationsPageComponent {
         .filter((header) => header.key.trim().length > 0)
         .map((header) => {
           if (!header.secret) {
-            return { key: header.key.trim(), value: header.value, isSecret: false, valueProvided: true };
+            return {
+              key: header.key.trim(),
+              value: header.value,
+              isSecret: false,
+              valueProvided: true,
+              isLanguage: header.language,
+            };
           }
           // Secret: send a new value only when the user was editing it; otherwise keep the stored one.
           const valueProvided = header.editing;
@@ -234,6 +259,7 @@ export class ConfigurationsPageComponent {
             value: valueProvided ? header.value : null,
             isSecret: true,
             valueProvided,
+            isLanguage: header.language,
           };
         }),
     };
@@ -248,6 +274,7 @@ export class ConfigurationsPageComponent {
           key: header.key,
           value: header.isSecret ? '' : (header.value ?? ''),
           secret: header.isSecret,
+          language: header.isLanguage ?? false,
           hasValue: header.hasValue,
           // Stored secrets start masked; everything else starts editable.
           editing: !(header.isSecret && header.hasValue),
@@ -271,6 +298,7 @@ export class ConfigurationsPageComponent {
         masked ? [Validators.maxLength(2000)] : [Validators.required, Validators.maxLength(2000)],
       ),
       secret: this.formBuilder.control(header.secret),
+      language: this.formBuilder.control(header.language),
       editing: this.formBuilder.control(header.editing),
       hasValue: this.formBuilder.control(header.hasValue),
     });

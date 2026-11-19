@@ -43,6 +43,8 @@ export interface IRunDetail {
   createdDate: string;
   apiCount: number;
   apiStatistics: IApiRunStatistic[];
+  /** API language override, sent in the configuration header marked as Language; null = use the configured value. */
+  language: string | null;
 }
 
 /** One executed request in a run (Requests tab row). */
@@ -113,6 +115,8 @@ export interface IRunCreate {
   maxParallelApis: number;
   /** Parallelism: requests within an API run concurrently (1 = sequential). Product with the above ≤ 20. */
   maxParallelRequestsPerApi: number;
+  /** API language override, sent in the configuration header marked as Language; null = use the configured value. */
+  language: string | null;
 }
 
 /** Editable fields of a pending run (prefills the edit form). Mirrors {@link IRunCreate} + id. */
@@ -129,6 +133,8 @@ export interface IRunEdit {
   apiIds: number[];
   maxParallelApis: number;
   maxParallelRequestsPerApi: number;
+  /** API language override, sent in the configuration header marked as Language; null = use the configured value. */
+  language: string | null;
 }
 
 /**
@@ -176,6 +182,8 @@ export interface IRun {
   /** Dataset the run executes (null only if it no longer exists). */
   datasetId?: number | null;
   datasetName?: string | null;
+  /** API language override (sent in the configuration's language header); null = configured value. */
+  language?: string | null;
   /** APIs the run targets (picked APIs, or all of its dataset's APIs). Only set by the list endpoint. */
   apis?: IRunApiRef[];
 }

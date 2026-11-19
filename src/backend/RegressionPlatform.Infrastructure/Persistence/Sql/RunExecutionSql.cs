@@ -5,7 +5,7 @@ internal static class RunExecutionSql
 {
     public const string GetExecutionInfo =
         "SELECT Id, ProjectId, DatasetId, Environment, RequestLimitPerApi, "
-        + "MaxParallelApis, MaxParallelRequestsPerApi FROM Run WHERE Id = @Id;";
+        + "MaxParallelApis, MaxParallelRequestsPerApi, Language FROM Run WHERE Id = @Id;";
 
     public const string GetTargetApiIds = "SELECT ApiId FROM RunApi WHERE RunId = @RunId;";
 

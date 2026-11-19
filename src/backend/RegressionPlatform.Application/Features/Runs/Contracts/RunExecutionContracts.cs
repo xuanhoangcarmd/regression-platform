@@ -33,5 +33,7 @@ public sealed record RunExecutionInfo(
     string Environment,
     int? RequestLimitPerApi,
     int MaxParallelApis,
-    int MaxParallelRequestsPerApi
+    int MaxParallelRequestsPerApi,
+    /// <summary>Language override for the configuration's language header; null = use the configured value.</summary>
+    string? Language
 );

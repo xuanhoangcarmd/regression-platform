@@ -46,6 +46,7 @@ public sealed class UpdateRunCommandHandler(
         run.DatasetId = request.DatasetId;
         run.Title = request.Title;
         run.Sprint = request.Sprint.Trim();
+        run.Language = string.IsNullOrWhiteSpace(request.Language) ? null : request.Language.Trim();
         run.Description = request.Description;
         run.Environment = request.Environment;
         run.RunType = request.RunType;
