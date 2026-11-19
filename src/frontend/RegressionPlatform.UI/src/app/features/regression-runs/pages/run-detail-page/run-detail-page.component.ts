@@ -4,7 +4,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
+import { Observable, catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
 
 import { IPagedResult, IProblemDetails } from '@core/models';
 import { AppIconsConstants } from '@core/constants';
@@ -21,10 +21,12 @@ import {
   StatusTone,
 } from '@shared/components';
 
-import { IApiRunStatistic, IRunDetail, IRunResponseItem, RunStatus } from '../../models/run.model';
+import { IApiRunStatistic, IRunCreate, IRunDetail, IRunEdit, IRunResponseItem, RunStatus } from '../../models/run.model';
 import { RunApiService } from '../../apis/run-api.service';
 import { displayRunId, formatDuration, resultStatusLabel } from '../../services/run.service';
 import { RunResultsComponent } from '../../components/run-results/run-results.component';
+import { RunCreateModalComponent } from '../modals/run-create-modal/run-create-modal.component';
+import { DatasetApiService } from '@features/datasets/apis/dataset-api.service';
 
 type RunDetailTab = 'summary' | 'apis' | 'requests' | 'results' | 'logs';
 
@@ -41,8 +43,6 @@ type ApiRunStatus = 'Completed' | 'Failed';
 
 type ApiRunStatusFilter = 'all' | ApiRunStatus;
 
-/** Header actions that need a confirmation: run everything again, or continue where it stopped. */
-type RunAction = 'rerun' | 'resume';
 
 interface IRunTab {
   key: RunDetailTab;
@@ -77,6 +77,7 @@ interface IRunDistribution {
     CellTemplateDirective,
     PaginatorComponent,
     ModalComponent,
+    RunCreateModalComponent,
     RunResultsComponent,
     RouterLink,
   ],
@@ -86,6 +87,7 @@ interface IRunDistribution {
 export class RunDetailPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly datasetApi = inject(DatasetApiService);
   private readonly api = inject(RunApiService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -156,8 +158,12 @@ export class RunDetailPageComponent {
   protected readonly detail = signal<IRunDetail | null>(null);
   protected readonly loading = signal(true);
 
-  /** Re-run all / Continue: the action awaiting confirmation, request in flight, server error in the modal. */
-  protected readonly pendingAction = signal<RunAction | null>(null);
+  /** Continue: confirm modal open, request in flight, server error in the modal. */
+  protected readonly resumeOpen = signal(false);
+  /** Re-run All: the run's settings prefilled into the edit form (null = closed). */
+  protected readonly rerunSettings = signal<IRunEdit | null>(null);
+  /** Active datasets for the Re-run form (loaded when it opens). */
+  protected readonly datasetOptions = signal<ISelectOption[]>([]);
   protected readonly actionBusy = signal(false);
   protected readonly actionError = signal<string | null>(null);
 
@@ -377,36 +383,67 @@ export class RunDetailPageComponent {
     return status === 'Failed' || status === 'Cancelled';
   }
 
-  protected openAction(action: RunAction): void {
+  /** Re-run All: load the run's editable settings + the active datasets, then open the edit form. */
+  protected openRerun(): void {
     this.actionError.set(null);
-    this.pendingAction.set(action);
+    this.datasetApi
+      .getDatasets()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((datasets) =>
+        this.datasetOptions.set(
+          datasets.filter((dataset) => dataset.isActive).map((dataset) => ({ value: String(dataset.id), label: dataset.name })),
+        ),
+      );
+    this.api
+      .getForEdit(this.runId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((settings) => this.rerunSettings.set(settings));
   }
 
-  protected cancelAction(): void {
+  protected closeRerun(): void {
     if (!this.actionBusy()) {
-      this.pendingAction.set(null);
+      this.rerunSettings.set(null);
     }
   }
 
-  /** Runs the confirmed action, then goes to the Runs list, which tracks the run's progress. */
-  protected confirmAction(): void {
-    const action = this.pendingAction();
-    if (!action || this.actionBusy()) {
+  /** Re-runs every request with the (possibly edited) settings, then goes to the Runs list. */
+  protected confirmRerun(settings: IRunCreate): void {
+    this.runAction(this.api.rerun(this.runId, settings), 'Failed to re-run the run.', () => this.rerunSettings.set(null));
+  }
+
+  protected openResume(): void {
+    this.actionError.set(null);
+    this.resumeOpen.set(true);
+  }
+
+  protected closeResume(): void {
+    if (!this.actionBusy()) {
+      this.resumeOpen.set(false);
+    }
+  }
+
+  /** Continues the run (only the requests without a response), then goes to the Runs list. */
+  protected confirmResume(): void {
+    this.runAction(this.api.resume(this.runId), 'Failed to continue the run.', () => this.resumeOpen.set(false));
+  }
+
+  /** Sends the action; on success closes its modal and goes to the Runs list, which tracks progress. */
+  private runAction(request$: Observable<void>, fallbackError: string, close: () => void): void {
+    if (this.actionBusy()) {
       return;
     }
     this.actionBusy.set(true);
     this.actionError.set(null);
-    const request$ = action === 'rerun' ? this.api.rerun(this.runId) : this.api.resume(this.runId);
     request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.actionBusy.set(false);
-        this.pendingAction.set(null);
+        close();
         this.router.navigate(['..'], { relativeTo: this.route });
       },
       error: (problem: IProblemDetails) => {
         // Keep the modal open with the reason (e.g. the run is used in a compare).
         this.actionBusy.set(false);
-        this.actionError.set(problem?.detail || (action === 'rerun' ? 'Failed to re-run the run.' : 'Failed to continue the run.'));
+        this.actionError.set(problem?.detail || problem?.title || fallbackError);
       },
     });
   }

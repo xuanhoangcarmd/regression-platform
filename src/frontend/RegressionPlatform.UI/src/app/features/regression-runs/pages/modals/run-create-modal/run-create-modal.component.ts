@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, output, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { DatasetApiService } from '@features/datasets/apis/dataset-api.service';
@@ -21,11 +21,27 @@ export class RunCreateModalComponent implements OnInit {
   readonly datasetOptions = input<ISelectOption[]>([]);
   /** When set, the modal is in edit mode: fields are prefilled from this run. */
   readonly editRun = input<IRunEdit | null>(null);
+  /**
+   * Re-run mode (with `editRun`): same form, prefilled from the finished run; confirming re-runs it
+   * with these settings. The parent runs the request, so it drives `busy` + `errorMessage`.
+   */
+  readonly rerun = input(false);
+  readonly busy = input(false);
+  readonly errorMessage = input<string | null>(null);
   readonly closed = output<void>();
   readonly submitted = output<IRunCreate>();
 
   /** True in edit mode (drives the title + confirm label). */
   protected readonly isEdit = computed(() => this.editRun() !== null);
+
+  protected readonly modalTitle = computed(() => {
+    const prefix = this.rerun() ? 'Re-run' : this.isEdit() ? 'Edit Run' : 'Create Run';
+    return `${prefix} (${this.runType()})`;
+  });
+
+  protected readonly confirmLabel = computed(() =>
+    this.rerun() ? 'Re-run' : this.isEdit() ? 'Save Changes' : 'Create Run',
+  );
 
   private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly datasetApi = inject(DatasetApiService);
@@ -64,6 +80,11 @@ export class RunCreateModalComponent implements OnInit {
     parallel: [false],
     maxParallelApis: ['2', [Validators.pattern(/^[1-9]\d*$/)]],
     maxParallelRequestsPerApi: ['5', [Validators.pattern(/^[1-9]\d*$/)]],
+  });
+
+  /** Run type as a signal (the title shows it). */
+  private readonly runType = toSignal(this.form.controls.runType.valueChanges, {
+    initialValue: this.form.controls.runType.value,
   });
 
   /** Max allowed product of the two parallelism knobs (protects the target server). */
@@ -155,6 +176,9 @@ export class RunCreateModalComponent implements OnInit {
   }
 
   protected save(): void {
+    if (this.busy()) {
+      return;
+    }
     if (this.isInvalid()) {
       this.form.markAllAsTouched();
       return;

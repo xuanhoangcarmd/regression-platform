@@ -112,9 +112,12 @@ export class RunApiService {
     return this.http.post<void>(`${this.baseUrl}/${id}/stop`, null, { params: this.projectParams() });
   }
 
-  /** Re-runs a finished run from scratch (discards its responses and queues it again). */
-  rerun(id: number): Observable<void> {
-    return this.http.post<void>(`${this.baseUrl}/${id}/rerun`, null, { params: this.projectParams() });
+  /**
+   * Re-runs a finished run from scratch: applies `settings` when given (same shape as edit; omitted =
+   * keep the current ones), discards its responses and queues it again.
+   */
+  rerun(id: number, settings?: IRunCreate): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/${id}/rerun`, settings ?? null, { params: this.projectParams() });
   }
 
   /** Continues a Failed / Cancelled run: keeps its responses and runs only the requests without one. */
