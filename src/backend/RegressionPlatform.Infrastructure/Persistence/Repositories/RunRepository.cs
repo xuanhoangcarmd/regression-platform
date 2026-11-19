@@ -31,7 +31,13 @@ public sealed class RunRepository(IDbConnectionFactory connectionFactory, IRunEx
         var runs = await connection.QueryAsync<RunResponse>(
             new CommandDefinition(RunSql.GetByProject, new { ProjectId = projectId }, cancellationToken: cancellationToken)
         );
-        return runs.ToList();
+        var apis = await connection.QueryAsync<RunApiRef>(
+            new CommandDefinition(RunSql.GetApisByProject, new { ProjectId = projectId }, cancellationToken: cancellationToken)
+        );
+
+        var apisByRun = apis.GroupBy(api => api.RunId)
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<RunApiRef>)group.OrderBy(api => api.ApiName).ToList());
+        return runs.Select(run => apisByRun.TryGetValue(run.Id, out var runApis) ? run with { Apis = runApis } : run).ToList();
     }
 
     public async Task<IReadOnlyList<RunProgressResponse>> GetProgressByIdsAsync(

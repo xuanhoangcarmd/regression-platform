@@ -61,6 +61,11 @@ export class RunListPageComponent {
   protected readonly pageSize = this.service.pageSize;
   protected readonly datasetOptions = this.service.datasetOptions;
   protected readonly latestSprint = this.service.latestSprint;
+  protected readonly environmentOptions = this.service.environmentOptions;
+  protected readonly sprintOptions = this.service.sprintOptions;
+  protected readonly apiFilterOptions = this.service.apiFilterOptions;
+  protected readonly datasetFilterOptions = this.service.datasetFilterOptions;
+  protected readonly createdSortDir = this.service.createdSortDir;
 
   protected readonly createOpen = signal(false);
 
@@ -85,9 +90,14 @@ export class RunListPageComponent {
   protected readonly editIcon = AppIconsConstants.edit;
   protected readonly deleteIcon = AppIconsConstants.delete;
   protected readonly exportIcon = AppIconsConstants.download;
+  protected readonly datasetIcon = AppIconsConstants.datasets;
 
   protected readonly searchControl = new FormControl<string>('', { nonNullable: true });
   protected readonly statusControl = new FormControl<RunStatusFilter>('all', { nonNullable: true });
+  protected readonly environmentControl = new FormControl<string>('all', { nonNullable: true });
+  protected readonly sprintControl = new FormControl<string>('all', { nonNullable: true });
+  protected readonly apiControl = new FormControl<string>('all', { nonNullable: true });
+  protected readonly datasetControl = new FormControl<string>('all', { nonNullable: true });
 
   protected readonly statusOptions: ISelectOption[] = [
     { value: 'all', label: 'All' },
@@ -103,12 +113,11 @@ export class RunListPageComponent {
     { key: 'id', label: 'ID', widthClass: 'w-[110px]' },
     { key: 'title', label: 'Run Name' },
     { key: 'environment', label: 'Environment', align: 'center', widthClass: 'w-[110px]' },
-    { key: 'runType', label: 'Run Type', widthClass: 'w-[100px]' },
     { key: 'metrics', label: 'Health (Metrics)', widthClass: 'w-[200px]' },
     { key: 'totalRequest', label: 'Total Requests', align: 'right', widthClass: 'w-[120px]' },
     { key: 'status', label: 'Status', widthClass: 'w-[130px]' },
     { key: 'durationMs', label: 'Duration', align: 'right', widthClass: 'w-[120px]' },
-    { key: 'createdDate', label: 'Created', widthClass: 'w-[160px]' },
+    { key: 'createdDate', label: 'Created', sortable: true, widthClass: 'w-[160px]' },
     { key: 'actions', label: 'Actions', align: 'center', widthClass: 'w-[90px]' },
   ];
 
@@ -138,6 +147,17 @@ export class RunListPageComponent {
     this.statusControl.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe((status) => this.service.setStatus(status));
+
+    this.environmentControl.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((environment) => this.service.setFilter({ environment }));
+    this.sprintControl.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((sprint) => this.service.setFilter({ sprint }));
+    this.apiControl.valueChanges.pipe(takeUntilDestroyed()).subscribe((apiId) => this.service.setFilter({ apiId }));
+    this.datasetControl.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((datasetId) => this.service.setFilter({ datasetId }));
 
     // Live progress while viewing the list: poll only the running runs currently on screen (by id).
     // Scoped to this page — takeUntilDestroyed stops it when navigating away (no global spam).
@@ -183,6 +203,13 @@ export class RunListPageComponent {
       warningPercent: Math.round((warning / total) * 100),
       failPercent: Math.round((fail / total) * 100),
     };
+  }
+
+  /** Only Created is sortable — any header click toggles its direction. */
+  onSort(key: string): void {
+    if (key === 'createdDate') {
+      this.service.toggleCreatedSort();
+    }
   }
 
   onPage(page: number): void {

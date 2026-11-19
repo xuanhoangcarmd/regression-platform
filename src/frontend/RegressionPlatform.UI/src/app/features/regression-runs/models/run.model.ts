@@ -173,4 +173,23 @@ export interface IRun {
   createdDate: string;
   /** True if this run is used in a comparison — then it can't be deleted (delete button hidden). */
   hasCompare?: boolean;
+  /** Dataset the run executes (null only if it no longer exists). */
+  datasetId?: number | null;
+  datasetName?: string | null;
+  /** APIs the run targets (picked APIs, or all of its dataset's APIs). Only set by the list endpoint. */
+  apis?: IRunApiRef[];
+}
+
+/** An API targeted by a run (run-list API filter). */
+export interface IRunApiRef {
+  apiId: number;
+  apiName: string;
+}
+
+/** Filters of the Runs list ('all' = no filter). */
+export interface IRunListFilter {
+  environment: string;
+  sprint: string;
+  apiId: string;
+  datasetId: string;
 }

@@ -9,10 +9,10 @@ import { ISelectOption } from '@shared/components';
 import { Observable } from 'rxjs';
 
 import { RunApiService } from '../apis/run-api.service';
-import { IRun, IRunCreate, IRunEdit, IRunProgress, RunStatusFilter } from '../models/run.model';
+import { IRun, IRunCreate, IRunEdit, IRunListFilter, IRunProgress, RunStatusFilter } from '../models/run.model';
 
 /**
- * Owns the Runs list state (search, status filter, paging) + the API options for the create form.
+ * Owns the Runs list state (search, filters, Created sort, paging) + the API options for the create form.
  * Backed by the API (`/api/runs`), scoped to the active project. Filtering/paging is client-side.
  */
 @Injectable({ providedIn: 'root' })
@@ -27,6 +27,9 @@ export class RunService {
 
   readonly search = signal('');
   readonly status = signal<RunStatusFilter>('all');
+  readonly filter = signal<IRunListFilter>({ environment: 'all', sprint: 'all', apiId: 'all', datasetId: 'all' });
+  /** Created-date sort direction (the list is always ordered by Created). */
+  readonly createdSortDir = signal<'asc' | 'desc'>('desc');
   readonly pageNumber = signal(1);
   readonly pageSize = signal(10);
 
@@ -109,15 +112,59 @@ export class RunService {
   private readonly filtered = computed(() => {
     const term = this.search().trim().toLowerCase();
     const status = this.status();
-    return this.allRuns().filter((run) => {
+    const { environment, sprint, apiId, datasetId } = this.filter();
+    const rows = this.allRuns().filter((run) => {
       const matchesStatus = status === 'all' || run.status === status;
+      const matchesEnvironment = environment === 'all' || run.environment === environment;
+      const matchesSprint = sprint === 'all' || (run.sprint ?? '') === sprint;
+      const matchesDataset = datasetId === 'all' || String(run.datasetId ?? '') === datasetId;
+      const matchesApi = apiId === 'all' || (run.apis ?? []).some((api) => String(api.apiId) === apiId);
       const matchesTerm =
         !term ||
         run.title.toLowerCase().includes(term) ||
         (run.sprint ?? '').toLowerCase().includes(term) ||
+        (run.datasetName ?? '').toLowerCase().includes(term) ||
         (run.description ?? '').toLowerCase().includes(term);
-      return matchesStatus && matchesTerm;
+      return matchesStatus && matchesEnvironment && matchesSprint && matchesDataset && matchesApi && matchesTerm;
     });
+    // The API returns newest first; ascending just reverses by date (id breaks ties).
+    const direction = this.createdSortDir() === 'asc' ? 1 : -1;
+    return [...rows].sort(
+      (a, b) => direction * (Date.parse(a.createdDate) - Date.parse(b.createdDate) || a.id - b.id),
+    );
+  });
+
+  /** Filter options, built from the loaded runs (so inactive datasets / old sprints stay filterable). */
+  readonly environmentOptions = computed(() =>
+    RunService.withAll(this.distinct(this.allRuns().map((run) => run.environment)).map((env) => ({ value: env, label: env }))),
+  );
+
+  readonly sprintOptions = computed(() =>
+    RunService.withAll(
+      this.distinct(this.allRuns().map((run) => run.sprint ?? ''))
+        .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+        .map((sprint) => ({ value: sprint, label: sprint })),
+    ),
+  );
+
+  readonly datasetFilterOptions = computed(() => {
+    const byId = new Map<string, string>();
+    for (const run of this.allRuns()) {
+      if (run.datasetId != null) {
+        byId.set(String(run.datasetId), run.datasetName ?? `Dataset ${run.datasetId}`);
+      }
+    }
+    return RunService.withAll(RunService.byLabel([...byId].map(([value, label]) => ({ value, label }))));
+  });
+
+  readonly apiFilterOptions = computed(() => {
+    const byId = new Map<string, string>();
+    for (const run of this.allRuns()) {
+      for (const api of run.apis ?? []) {
+        byId.set(String(api.apiId), api.apiName);
+      }
+    }
+    return RunService.withAll(RunService.byLabel([...byId].map(([value, label]) => ({ value, label }))));
   });
 
   readonly totalCount = computed(() => this.filtered().length);
@@ -188,12 +235,35 @@ export class RunService {
     this.pageNumber.set(1);
   }
 
+  /** Updates one or more list filters and returns to the first page. */
+  setFilter(change: Partial<IRunListFilter>): void {
+    this.filter.update((current) => ({ ...current, ...change }));
+    this.pageNumber.set(1);
+  }
+
+  toggleCreatedSort(): void {
+    this.createdSortDir.update((dir) => (dir === 'asc' ? 'desc' : 'asc'));
+    this.pageNumber.set(1);
+  }
+
   setPage(pageNumber: number): void {
     this.pageNumber.set(pageNumber);
   }
 
   private refresh(): void {
     this.refreshTrigger.update((value) => value + 1);
+  }
+
+  private distinct(values: string[]): string[] {
+    return [...new Set(values.filter((value) => !!value?.trim()))];
+  }
+
+  private static byLabel(options: ISelectOption[]): ISelectOption[] {
+    return options.sort((a, b) => a.label.localeCompare(b.label));
+  }
+
+  private static withAll(options: ISelectOption[]): ISelectOption[] {
+    return [{ value: 'all', label: 'All' }, ...options];
   }
 }
 
