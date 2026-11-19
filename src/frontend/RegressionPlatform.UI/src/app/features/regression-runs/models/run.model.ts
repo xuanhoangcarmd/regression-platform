@@ -43,6 +43,8 @@ export interface IRunDetail {
   createdDate: string;
   apiCount: number;
   apiStatistics: IApiRunStatistic[];
+  /** API language override, sent in the configuration header marked as Language; null = use the configured value. */
+  language: string | null;
 }
 
 /** One executed request in a run (Requests tab row). */
@@ -113,6 +115,8 @@ export interface IRunCreate {
   maxParallelApis: number;
   /** Parallelism: requests within an API run concurrently (1 = sequential). Product with the above ≤ 20. */
   maxParallelRequestsPerApi: number;
+  /** API language override, sent in the configuration header marked as Language; null = use the configured value. */
+  language: string | null;
 }
 
 /** Editable fields of a pending run (prefills the edit form). Mirrors {@link IRunCreate} + id. */
@@ -129,6 +133,8 @@ export interface IRunEdit {
   apiIds: number[];
   maxParallelApis: number;
   maxParallelRequestsPerApi: number;
+  /** API language override, sent in the configuration header marked as Language; null = use the configured value. */
+  language: string | null;
 }
 
 /**

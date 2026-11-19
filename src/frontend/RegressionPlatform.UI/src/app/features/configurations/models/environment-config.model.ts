@@ -10,6 +10,8 @@ export interface IHeaderState {
   key: string;
   value: string;
   secret: boolean;
+  /** This header carries the API language — a run's Language overrides its value. */
+  language: boolean;
   /** A stored value exists on the server (drives masking for secrets). */
   hasValue: boolean;
   editing: boolean;
@@ -32,6 +34,8 @@ export interface IConfigurationHeaderResponse {
   value: string | null;
   isSecret: boolean;
   hasValue: boolean;
+  /** Marks the header carrying the API language (at most one per environment). */
+  isLanguage: boolean;
 }
 
 export interface IEnvironmentConfigurationResponse {
@@ -50,6 +54,7 @@ export interface ISaveConfigurationHeader {
   value: string | null;
   isSecret: boolean;
   valueProvided: boolean;
+  isLanguage: boolean;
 }
 
 export interface ISaveEnvironmentConfiguration {

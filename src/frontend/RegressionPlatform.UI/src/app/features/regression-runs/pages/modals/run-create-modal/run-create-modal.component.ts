@@ -76,6 +76,8 @@ export class RunCreateModalComponent implements OnInit {
     runType: ['Sprint'],
     environment: ['STG'],
     description: [''],
+    // Optional; overrides the configuration header marked as Language. Empty = use the configured value.
+    language: ['', [Validators.maxLength(50)]],
     // Optional cap; empty = run all requests of each API. Positive integer when set.
     requestLimit: ['', [Validators.pattern(/^[1-9]\d*$/)]],
     apiScope: ['all'],
@@ -136,6 +138,7 @@ export class RunCreateModalComponent implements OnInit {
         runType: edit.runType,
         environment: edit.environment,
         description: edit.description ?? '',
+        language: edit.language ?? '',
         requestLimit: edit.requestLimitPerApi != null ? String(edit.requestLimitPerApi) : '',
         apiScope: edit.apiIds.length > 0 ? 'specific' : 'all',
         parallel: edit.maxParallelApis > 1 || edit.maxParallelRequestsPerApi > 1,
@@ -202,6 +205,7 @@ export class RunCreateModalComponent implements OnInit {
       runType: value.runType,
       environment: value.environment,
       description: value.description.trim() || null,
+      language: value.language.trim() || null,
       requestLimitPerApi: limit ? Number(limit) : null,
       apiIds: value.apiScope === 'specific' ? [...this.selectedApiIds()] : [],
       maxParallelApis,

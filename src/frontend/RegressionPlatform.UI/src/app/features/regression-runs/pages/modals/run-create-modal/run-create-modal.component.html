@@ -74,6 +74,20 @@
       </div>
     </div>
 
+    <!-- Language override -->
+    <div class="flex flex-col gap-1.5">
+      <span class="text-body-sm font-medium text-on-surface">Language</span>
+      <app-input
+        formControlName="language"
+        placeholder="e.g. en, es, fr — leave empty to use the configuration"
+        [error]="controlErrorMessage(form.controls.language, 'Language')"
+      />
+      <p class="text-body-sm text-secondary">
+        Overrides the value of the header marked as <span class="font-medium">Language</span> in the environment
+        configuration. Leave empty to use the configured value.
+      </p>
+    </div>
+
     <!-- Description -->
     <div class="flex flex-col gap-1.5">
       <span class="text-body-sm font-medium text-on-surface">Description</span>
