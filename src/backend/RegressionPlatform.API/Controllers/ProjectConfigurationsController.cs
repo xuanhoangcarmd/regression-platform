@@ -32,7 +32,7 @@ public sealed class ProjectConfigurationsController(ISender sender) : ApiControl
     )
     {
         var headers = (body.Headers ?? [])
-            .Select(header => new ConfigurationHeaderInput(header.Key, header.Value, header.IsSecret, header.ValueProvided))
+            .Select(header => new ConfigurationHeaderInput(header.Key, header.Value, header.IsSecret, header.ValueProvided, header.IsLanguage))
             .ToList();
 
         return HandleResult(

@@ -79,7 +79,8 @@ public sealed class RunsController(ISender sender) : ApiControllerBase
                 request.RequestLimitPerApi,
                 request.ApiIds ?? [],
                 request.MaxParallelApis ?? 1,
-                request.MaxParallelRequestsPerApi ?? 1
+                request.MaxParallelRequestsPerApi ?? 1,
+                request.Language
             ),
             cancellationToken
         );
@@ -186,7 +187,8 @@ public sealed class RunsController(ISender sender) : ApiControllerBase
                             request.RequestLimitPerApi,
                             request.ApiIds ?? [],
                             request.MaxParallelApis ?? 1,
-                            request.MaxParallelRequestsPerApi ?? 1
+                            request.MaxParallelRequestsPerApi ?? 1,
+                            request.Language
                         )
                 ),
                 cancellationToken
@@ -264,7 +266,8 @@ public sealed class RunsController(ISender sender) : ApiControllerBase
                     request.RequestLimitPerApi,
                     request.ApiIds ?? [],
                     request.MaxParallelApis ?? 1,
-                    request.MaxParallelRequestsPerApi ?? 1
+                    request.MaxParallelRequestsPerApi ?? 1,
+                    request.Language
                 ),
                 cancellationToken
             )

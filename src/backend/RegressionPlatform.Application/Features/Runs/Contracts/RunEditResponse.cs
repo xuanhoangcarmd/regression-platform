@@ -13,5 +13,7 @@ public sealed record RunEditResponse(
     int MaxParallelApis,
     int MaxParallelRequestsPerApi,
     /// <summary>Selected API ids; empty = the run targets all of the dataset's APIs.</summary>
-    IReadOnlyList<int> ApiIds
+    IReadOnlyList<int> ApiIds,
+    /// <summary>Language override; null = use the configuration's language header value.</summary>
+    string? Language
 );

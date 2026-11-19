@@ -8,7 +8,7 @@ internal static class ProjectConfigurationSql
     /// <summary>Two result sets: the project's configurations, then all their headers.</summary>
     public const string GetByProject =
         "SELECT Id, ProjectId, Environment, BaseUrl FROM ProjectConfiguration WHERE ProjectId = @ProjectId;"
-        + "SELECT h.Id, h.ConfigurationId, h.HeaderKey, h.HeaderValue, h.SecretValueEncrypted, h.IsSecret "
+        + "SELECT h.Id, h.ConfigurationId, h.HeaderKey, h.HeaderValue, h.SecretValueEncrypted, h.IsSecret, h.IsLanguage "
         + "FROM ProjectConfigurationHeader h "
         + "INNER JOIN ProjectConfiguration c ON c.Id = h.ConfigurationId "
         + "WHERE c.ProjectId = @ProjectId ORDER BY h.Id;";
@@ -26,6 +26,6 @@ internal static class ProjectConfigurationSql
     public const string DeleteHeaders = "DELETE FROM ProjectConfigurationHeader WHERE ConfigurationId = @ConfigurationId;";
 
     public const string InsertHeader =
-        "INSERT INTO ProjectConfigurationHeader (ConfigurationId, HeaderKey, HeaderValue, SecretValueEncrypted, IsSecret) "
-        + "VALUES (@ConfigurationId, @HeaderKey, @HeaderValue, @SecretValueEncrypted, @IsSecret);";
+        "INSERT INTO ProjectConfigurationHeader (ConfigurationId, HeaderKey, HeaderValue, SecretValueEncrypted, IsSecret, IsLanguage) "
+        + "VALUES (@ConfigurationId, @HeaderKey, @HeaderValue, @SecretValueEncrypted, @IsSecret, @IsLanguage);";
 }

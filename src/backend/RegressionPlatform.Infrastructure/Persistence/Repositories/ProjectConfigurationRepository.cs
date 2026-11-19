@@ -110,6 +110,7 @@ public sealed class ProjectConfigurationRepository(IDbConnectionFactory connecti
                 header.HeaderValue,
                 header.SecretValueEncrypted,
                 header.IsSecret,
+                header.IsLanguage,
             });
 
             await connection.ExecuteAsync(

@@ -43,7 +43,8 @@ public sealed class GetProjectConfigurationsQueryHandler(IProjectConfigurationRe
                         header.IsSecret,
                         header.IsSecret
                             ? header.SecretValueEncrypted is { Length: > 0 }
-                            : !string.IsNullOrEmpty(header.HeaderValue)
+                            : !string.IsNullOrEmpty(header.HeaderValue),
+                        header.IsLanguage
                     ))
                     .ToList();
 

@@ -109,7 +109,7 @@ public sealed class RunExecutor(
             }
 
             var baseUrl = configuration.BaseUrl.TrimEnd('/');
-            var environmentHeaders = BuildEnvironmentHeaders(configuration);
+            var (environmentHeaders, languageHeaderKey) = BuildEnvironmentHeaders(configuration, run);
 
             var targetApiIds = await executionRepository.GetTargetApiIdsAsync(runId, cancellationToken);
             var requests = await executionRepository.GetRunnableRequestsAsync(run.DatasetId, targetApiIds, cancellationToken);
@@ -152,7 +152,7 @@ public sealed class RunExecutor(
             // Counters use Interlocked so this is safe to run concurrently (parallel modes).
             async Task ProcessAsync(RunnableRequest request)
             {
-                var response = await ExecuteRequestAsync(client, runId, baseUrl, environmentHeaders, request, cancellationToken);
+                var response = await ExecuteRequestAsync(client, runId, baseUrl, environmentHeaders, request, cancellationToken, languageHeaderKey);
                 var outcome = await executionRepository.InsertResponseAsync(response, cancellationToken);
                 if (outcome == ResponseInsertResult.NotOwner)
                 {
@@ -324,10 +324,10 @@ public sealed class RunExecutor(
         }
 
         var baseUrl = configuration.BaseUrl.TrimEnd('/');
-        var environmentHeaders = BuildEnvironmentHeaders(configuration);
+        var (environmentHeaders, languageHeaderKey) = BuildEnvironmentHeaders(configuration, run);
 
         var client = httpClientFactory.CreateClient(HttpClientName);
-        var response = await ExecuteRequestAsync(client, runId, baseUrl, environmentHeaders, request, cancellationToken);
+        var response = await ExecuteRequestAsync(client, runId, baseUrl, environmentHeaders, request, cancellationToken, languageHeaderKey);
 
         await executionRepository.ReplaceResponseAsync(response, cancellationToken);
         await executionRepository.RecalculateRunCountsAsync(runId, cancellationToken);
@@ -353,7 +353,8 @@ public sealed class RunExecutor(
         string baseUrl,
         IReadOnlyDictionary<string, string> environmentHeaders,
         RunnableRequest request,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        string? languageHeaderKey = null
     )
     {
         var stopwatch = Stopwatch.StartNew();
@@ -363,7 +364,8 @@ public sealed class RunExecutor(
             using var message = new HttpRequestMessage(new HttpMethod(request.Method), url);
 
             ApplyHeaders(message, environmentHeaders);
-            ApplyHeaders(message, ParseStringMap(request.HeadersJson));
+            // The run's language override wins over a same-named header on the request itself.
+            ApplyHeaders(message, ParseStringMap(request.HeadersJson), skipKey: languageHeaderKey);
 
             if (!BodylessMethods.Contains(request.Method) && !string.IsNullOrEmpty(request.RequestBody))
             {
@@ -421,7 +423,41 @@ public sealed class RunExecutor(
         }
     }
 
-    private Dictionary<string, string> BuildEnvironmentHeaders(DomainEntities.ProjectConfiguration configuration)
+    /// <summary>
+    /// The environment's headers (secrets decrypted). When the run sets a Language and the configuration
+    /// marks a language header, that header's value is replaced by the run's language; its key is
+    /// returned so request-level headers can't override it. Otherwise the key is null.
+    /// </summary>
+    private (Dictionary<string, string> Headers, string? LanguageHeaderKey) BuildEnvironmentHeaders(
+        DomainEntities.ProjectConfiguration configuration,
+        RunExecutionInfo run
+    )
+    {
+        var headers = ReadConfiguredHeaders(configuration);
+        if (string.IsNullOrWhiteSpace(run.Language))
+        {
+            return (headers, null);
+        }
+
+        var languageHeader = configuration.Headers.FirstOrDefault(header =>
+            header.IsLanguage && !string.IsNullOrWhiteSpace(header.HeaderKey)
+        );
+        if (languageHeader is null)
+        {
+            logger.LogWarning(
+                "Run {RunId} sets Language '{Language}' but the {Environment} configuration has no header marked as language; using the configured headers.",
+                run.Id,
+                run.Language,
+                run.Environment
+            );
+            return (headers, null);
+        }
+
+        headers[languageHeader.HeaderKey] = run.Language.Trim();
+        return (headers, languageHeader.HeaderKey);
+    }
+
+    private Dictionary<string, string> ReadConfiguredHeaders(DomainEntities.ProjectConfiguration configuration)
     {
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var header in configuration.Headers)
@@ -444,10 +480,19 @@ public sealed class RunExecutor(
         return headers;
     }
 
-    private static void ApplyHeaders(HttpRequestMessage message, IReadOnlyDictionary<string, string> headers)
+    private static void ApplyHeaders(
+        HttpRequestMessage message,
+        IReadOnlyDictionary<string, string> headers,
+        string? skipKey = null
+    )
     {
         foreach (var (key, value) in headers)
         {
+            if (skipKey is not null && string.Equals(key, skipKey, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             // Content headers (e.g. Content-Type) are rejected here and handled by the body content; that's fine.
             message.Headers.TryAddWithoutValidation(key, value);
         }

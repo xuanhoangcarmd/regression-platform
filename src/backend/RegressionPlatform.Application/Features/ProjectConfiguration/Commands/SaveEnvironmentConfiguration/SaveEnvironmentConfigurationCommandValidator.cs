@@ -16,6 +16,10 @@ public sealed class SaveEnvironmentConfigurationCommandValidator : AbstractValid
 
         RuleFor(x => x.BaseUrl).MaximumLength(500);
 
+        RuleFor(x => x.Headers)
+            .Must(headers => headers.Count(header => header.IsLanguage && !string.IsNullOrWhiteSpace(header.Key)) <= 1)
+            .WithMessage("Only one header can be marked as the language header.");
+
         RuleForEach(x => x.Headers).ChildRules(header =>
         {
             header.RuleFor(h => h.Key).NotEmpty().MaximumLength(100);

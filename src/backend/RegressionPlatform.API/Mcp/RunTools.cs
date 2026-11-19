@@ -116,6 +116,7 @@ public sealed class RunTools
         [Description("Only these API ids (from list_dataset_apis); omit for all of the dataset's APIs.")] int[]? apiIds = null,
         [Description("APIs executed concurrently (default 1 = sequential).")] int maxParallelApis = 1,
         [Description("Requests per API executed concurrently (default 1). maxParallelApis × this must be <= 100.")] int maxParallelRequestsPerApi = 1,
+        [Description("Language override (e.g. 'en', 'es') sent in the configuration header marked as language; omit to use the configured value.")] string? language = null,
         [Description("Start the run immediately (default true). False = leave it Pending.")] bool start = true,
         CancellationToken cancellationToken = default
     )
@@ -134,7 +135,8 @@ public sealed class RunTools
                     requestLimitPerApi,
                     apiIds ?? [],
                     maxParallelApis,
-                    maxParallelRequestsPerApi
+                    maxParallelRequestsPerApi,
+                    language
                 ),
                 cancellationToken
             )
@@ -209,6 +211,7 @@ public sealed class RunTools
         [Description("New API ids; empty array = all APIs. Optional.")] int[]? apiIds = null,
         [Description("New APIs-in-parallel. Optional.")] int? maxParallelApis = null,
         [Description("New requests-per-API-in-parallel. Optional.")] int? maxParallelRequestsPerApi = null,
+        [Description("New language override; empty string = clear it (use the configured value). Optional.")] string? language = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -224,7 +227,8 @@ public sealed class RunTools
             requestLimitPerApi is null ? current.RequestLimitPerApi : requestLimitPerApi > 0 ? requestLimitPerApi : null,
             apiIds ?? current.ApiIds,
             maxParallelApis ?? current.MaxParallelApis,
-            maxParallelRequestsPerApi ?? current.MaxParallelRequestsPerApi
+            maxParallelRequestsPerApi ?? current.MaxParallelRequestsPerApi,
+            language ?? current.Language
         );
         McpToolSupport.Ensure(await sender.Send(new RerunRunCommand(projectCode, runId, settings), cancellationToken));
         return $"Run {runId} reset and queued to re-run. Use get_run to follow it.";

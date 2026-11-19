@@ -31,5 +31,7 @@ public sealed record RunDetailResponse(
     long? DurationMs,
     DateTime CreatedDate,
     int ApiCount,
-    IReadOnlyList<ApiRunStatistic> ApiStatistics
+    IReadOnlyList<ApiRunStatistic> ApiStatistics,
+    /// <summary>Language override; null = the configuration's language header value was used.</summary>
+    string? Language
 );
