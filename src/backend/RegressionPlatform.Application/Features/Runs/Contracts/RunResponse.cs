@@ -22,5 +22,18 @@ public sealed record RunResponse(
     /// <summary>True if this run is used (as baseline/current) in any comparison — then it can't be deleted.</summary>
     bool HasCompare,
     /// <summary>Sprint the run belongs to; null only for runs created before the column.</summary>
-    string? Sprint
-);
+    string? Sprint,
+    /// <summary>Dataset the run executes (null only if it no longer exists).</summary>
+    int? DatasetId,
+    string? DatasetName
+)
+{
+    /// <summary>
+    /// APIs the run targets (its RunApi rows, or every API of its dataset when none were picked).
+    /// Filled by the run-list query only; empty elsewhere.
+    /// </summary>
+    public IReadOnlyList<RunApiRef> Apis { get; init; } = [];
+}
+
+/// <summary>An API targeted by a run (for the run-list API filter).</summary>
+public sealed record RunApiRef(long RunId, int ApiId, string ApiName);

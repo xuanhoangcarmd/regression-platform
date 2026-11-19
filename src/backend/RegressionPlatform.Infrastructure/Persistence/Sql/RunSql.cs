@@ -15,12 +15,29 @@ internal static class RunSql
         + "CAST(CASE WHEN EXISTS (SELECT 1 FROM CompareJob cj WHERE cj.RunAId = Run.Id OR cj.RunBId = Run.Id) "
         + "            OR EXISTS (SELECT 1 FROM CompareResult cr WHERE cr.RunAId = Run.Id OR cr.RunBId = Run.Id) "
         + "          THEN 1 ELSE 0 END AS BIT) AS HasCompare, "
-        + "Sprint";
+        + "Sprint, DatasetId, "
+        + "(SELECT d.Name FROM Dataset d WHERE d.Id = Run.DatasetId) AS DatasetName";
 
     public const string GetByProject =
         $"SELECT {Columns} FROM Run WHERE ProjectId = @ProjectId ORDER BY CreatedDate DESC, Id DESC;";
 
     public const string GetById = $"SELECT {Columns} FROM Run WHERE Id = @Id;";
+
+    /// <summary>
+    /// APIs targeted by each run of a project (column order matches RunApiRef): the run's RunApi rows,
+    /// or — when it has none (= all APIs) — every API with an active request in its dataset.
+    /// </summary>
+    public const string GetApisByProject =
+        "WITH DatasetApi AS ("
+        + "  SELECT DISTINCT q.DatasetId, q.ApiId FROM ApiRequest q "
+        + "  WHERE q.IsDeleted = 0 AND q.DatasetId IN (SELECT DatasetId FROM Run WHERE ProjectId = @ProjectId)) "
+        + "SELECT ra.RunId, a.Id AS ApiId, a.Name AS ApiName "
+        + "FROM RunApi ra INNER JOIN Run r ON r.Id = ra.RunId INNER JOIN Api a ON a.Id = ra.ApiId "
+        + "WHERE r.ProjectId = @ProjectId "
+        + "UNION ALL "
+        + "SELECT r.Id AS RunId, a.Id AS ApiId, a.Name AS ApiName "
+        + "FROM Run r INNER JOIN DatasetApi da ON da.DatasetId = r.DatasetId INNER JOIN Api a ON a.Id = da.ApiId "
+        + "WHERE r.ProjectId = @ProjectId AND NOT EXISTS (SELECT 1 FROM RunApi ra WHERE ra.RunId = r.Id);";
 
     // Lightweight progress snapshot for specific runs (live-progress poll). Column order must match
     // the RunProgressResponse record (Dapper binds positionally). ExecutedRequest + ProgressPercent
