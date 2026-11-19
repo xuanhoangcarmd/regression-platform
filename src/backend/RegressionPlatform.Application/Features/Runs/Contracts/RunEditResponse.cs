@@ -5,6 +5,7 @@ public sealed record RunEditResponse(
     long Id,
     int DatasetId,
     string Title,
+    string? Sprint,
     string? Description,
     string Environment,
     string RunType,

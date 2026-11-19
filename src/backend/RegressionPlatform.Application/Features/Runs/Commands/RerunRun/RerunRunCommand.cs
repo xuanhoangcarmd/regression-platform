@@ -15,6 +15,7 @@ public sealed record RerunRunCommand(string ProjectCode, long RunId, RerunRunSet
 public sealed record RerunRunSettings(
     int DatasetId,
     string Title,
+    string Sprint,
     string? Description,
     string Environment,
     string RunType,

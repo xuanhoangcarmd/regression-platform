@@ -26,6 +26,8 @@ export class RunCreateModalComponent implements OnInit {
    * with these settings. The parent runs the request, so it drives `busy` + `errorMessage`.
    */
   readonly rerun = input(false);
+  /** Prefilled Sprint when creating (e.g. the newest run's sprint). */
+  readonly defaultSprint = input('');
   readonly busy = input(false);
   readonly errorMessage = input<string | null>(null);
   readonly closed = output<void>();
@@ -70,6 +72,7 @@ export class RunCreateModalComponent implements OnInit {
   protected readonly form = this.formBuilder.group({
     datasetId: ['', [Validators.required]],
     title: ['', [Validators.required, Validators.maxLength(300)]],
+    sprint: ['', [Validators.required, Validators.maxLength(100)]],
     runType: ['Sprint'],
     environment: ['STG'],
     description: [''],
@@ -120,6 +123,7 @@ export class RunCreateModalComponent implements OnInit {
   ngOnInit(): void {
     const edit = this.editRun();
     if (!edit) {
+      this.form.controls.sprint.setValue(this.defaultSprint());
       return;
     }
     // Prefill without emitting (so the datasetId subscription doesn't reset apiScope/selection), then
@@ -128,6 +132,7 @@ export class RunCreateModalComponent implements OnInit {
       {
         datasetId: String(edit.datasetId),
         title: edit.title,
+        sprint: edit.sprint ?? '',
         runType: edit.runType,
         environment: edit.environment,
         description: edit.description ?? '',
@@ -193,6 +198,7 @@ export class RunCreateModalComponent implements OnInit {
     this.submitted.emit({
       datasetId: Number(value.datasetId),
       title: value.title.trim(),
+      sprint: value.sprint.trim(),
       runType: value.runType,
       environment: value.environment,
       description: value.description.trim() || null,

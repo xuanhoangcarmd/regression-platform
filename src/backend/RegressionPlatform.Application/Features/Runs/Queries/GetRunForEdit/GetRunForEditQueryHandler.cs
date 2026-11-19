@@ -26,7 +26,7 @@ public sealed class GetRunForEditQueryHandler(
 
         var apiIds = await runRepository.GetApiIdsAsync(request.RunId, cancellationToken);
         return Result<RunEditResponse>.Success(new RunEditResponse(
-            run.Id, run.DatasetId, run.Title, run.Description, run.Environment, run.RunType,
+            run.Id, run.DatasetId, run.Title, run.Sprint, run.Description, run.Environment, run.RunType,
             run.RequestLimitPerApi, run.MaxParallelApis, run.MaxParallelRequestsPerApi, apiIds
         ));
     }

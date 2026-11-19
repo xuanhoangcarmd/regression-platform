@@ -6,6 +6,7 @@ namespace RegressionPlatform.API.Contracts;
 public sealed record CreateRunRequest(
     int DatasetId,
     string Title,
+    string? Sprint,
     string? Description,
     string Environment,
     string RunType,

@@ -27,6 +27,8 @@ export interface IApiRunStatistic {
 export interface IRunDetail {
   id: number;
   title: string;
+  /** Sprint the run belongs to; null only for runs created before Sprint existed. */
+  sprint: string | null;
   description: string | null;
   environment: string;
   runType: string;
@@ -99,6 +101,8 @@ export interface IRunCreate {
   /** The dataset whose requests this run executes. */
   datasetId: number;
   title: string;
+  /** Sprint the run belongs to (required), e.g. "SP-03". */
+  sprint: string;
   runType: string;
   environment: string;
   description: string | null;
@@ -116,6 +120,8 @@ export interface IRunEdit {
   id: number;
   datasetId: number;
   title: string;
+  /** Null only for runs created before Sprint existed (the form then requires it). */
+  sprint: string | null;
   runType: string;
   environment: string;
   description: string | null;
@@ -146,6 +152,8 @@ export interface IRunProgress {
 export interface IRun {
   id: number;
   title: string;
+  /** Sprint the run belongs to; null only for runs created before Sprint existed. */
+  sprint: string | null;
   description: string | null;
   environment: string;
   runType: string;

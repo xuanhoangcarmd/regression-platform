@@ -24,11 +24,34 @@ public sealed class RunTools
 {
     private const int MaxListLimit = 200;
 
+    [McpServerTool(Name = "list_sprints", ReadOnly = true)]
+    [Description("Lists the sprints that have runs in a project (newest activity first), with run counts per status and the latest run. Use it to answer questions about a sprint or to pick the sprint for a new run.")]
+    public static async Task<object> ListSprints(
+        ISender sender,
+        [Description("Project code, e.g. 'AAP'.")] string projectCode,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var runs = McpToolSupport.Unwrap(await sender.Send(new GetRunsQuery(projectCode), cancellationToken));
+        return runs
+            .GroupBy(run => string.IsNullOrWhiteSpace(run.Sprint) ? "(no sprint)" : run.Sprint.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(group => new
+            {
+                sprint = group.Key,
+                runCount = group.Count(),
+                byStatus = group.GroupBy(run => run.Status).ToDictionary(statusGroup => statusGroup.Key, statusGroup => statusGroup.Count()),
+                latestRun = group.OrderByDescending(run => run.CreatedDate).Select(run => new { run.Id, run.Title, run.Status, run.CreatedDate }).First(),
+            })
+            .OrderByDescending(sprint => sprint.latestRun.CreatedDate)
+            .ToList();
+    }
+
     [McpServerTool(Name = "list_runs", ReadOnly = true)]
-    [Description("Lists a project's runs, newest first: id, title, environment, status (Pending/Queued/Running/Completed/Failed/Cancelled), counts, live progress while running.")]
+    [Description("Lists a project's runs, newest first: id, title, sprint, environment, status (Pending/Queued/Running/Completed/Failed/Cancelled), counts, live progress while running.")]
     public static async Task<object> ListRuns(
         ISender sender,
         [Description("Project code, e.g. 'AAP'.")] string projectCode,
+        [Description("Only runs of this sprint (case-insensitive exact match, e.g. 'SP-03'). Optional.")] string? sprint = null,
         [Description("Only runs with this status. Optional.")] string? status = null,
         [Description("Case-insensitive filter on the run title. Optional.")] string? search = null,
         [Description("Max runs to return (default 20, max 200).")] int limit = 20,
@@ -37,6 +60,7 @@ public sealed class RunTools
     {
         var runs = McpToolSupport.Unwrap(await sender.Send(new GetRunsQuery(projectCode), cancellationToken));
         return runs
+            .Where(run => string.IsNullOrWhiteSpace(sprint) || string.Equals(run.Sprint?.Trim(), sprint.Trim(), StringComparison.OrdinalIgnoreCase))
             .Where(run => string.IsNullOrWhiteSpace(status) || string.Equals(run.Status, status.Trim(), StringComparison.OrdinalIgnoreCase))
             .Where(run => string.IsNullOrWhiteSpace(search) || run.Title.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))
             .Take(Math.Clamp(limit, 1, MaxListLimit))
@@ -84,6 +108,7 @@ public sealed class RunTools
         [Description("Project code, e.g. 'AAP'.")] string projectCode,
         [Description("Dataset id to execute (from list_datasets; must be active).")] int datasetId,
         [Description("Run name, e.g. '[SP-04] TSB Count - en - dev'.")] string title,
+        [Description("Sprint the run belongs to (required), e.g. 'SP-04'. Reuse the exact spelling from list_sprints when the sprint already exists.")] string sprint,
         [Description("Environment: DEV, STG or PROD (default DEV).")] string environment = "DEV",
         [Description("Run type: Sprint, Hotfix, Smoke or Regression (default Sprint).")] string runType = "Sprint",
         [Description("Optional description.")] string? description = null,
@@ -102,6 +127,7 @@ public sealed class RunTools
                     projectCode,
                     datasetId,
                     title,
+                    sprint,
                     description,
                     environment.ToUpperInvariant(),
                     runType,
@@ -175,6 +201,7 @@ public sealed class RunTools
         [Description("Run id.")] long runId,
         [Description("New dataset id. Optional.")] int? datasetId = null,
         [Description("New run name. Optional.")] string? title = null,
+        [Description("New sprint. Optional (required if the run has none yet).")] string? sprint = null,
         [Description("New environment (DEV/STG/PROD). Optional.")] string? environment = null,
         [Description("New run type. Optional.")] string? runType = null,
         [Description("New description. Optional.")] string? description = null,
@@ -190,6 +217,7 @@ public sealed class RunTools
         var settings = new RerunRunSettings(
             datasetId ?? current.DatasetId,
             title ?? current.Title,
+            sprint ?? current.Sprint ?? throw new ModelContextProtocol.McpException("This run has no sprint yet — pass sprint."),
             description ?? current.Description,
             (environment ?? current.Environment).ToUpperInvariant(),
             runType ?? current.RunType,

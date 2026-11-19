@@ -31,6 +31,7 @@ public sealed class GetRunByIdQueryHandler(IRunRepository repository, IProjectRe
         var detail = new RunDetailResponse(
             run.Id,
             run.Title,
+            run.Sprint,
             run.Description,
             run.Environment,
             run.RunType,

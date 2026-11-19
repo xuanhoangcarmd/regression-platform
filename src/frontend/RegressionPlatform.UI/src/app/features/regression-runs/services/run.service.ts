@@ -112,12 +112,18 @@ export class RunService {
     return this.allRuns().filter((run) => {
       const matchesStatus = status === 'all' || run.status === status;
       const matchesTerm =
-        !term || run.title.toLowerCase().includes(term) || (run.description ?? '').toLowerCase().includes(term);
+        !term ||
+        run.title.toLowerCase().includes(term) ||
+        (run.sprint ?? '').toLowerCase().includes(term) ||
+        (run.description ?? '').toLowerCase().includes(term);
       return matchesStatus && matchesTerm;
     });
   });
 
   readonly totalCount = computed(() => this.filtered().length);
+
+  /** Sprint of the newest run that has one — prefilled when creating a run. */
+  readonly latestSprint = computed(() => this.allRuns().find((run) => !!run.sprint?.trim())?.sprint ?? '');
 
   readonly runs = computed(() => {
     const start = (this.pageNumber() - 1) * this.pageSize();

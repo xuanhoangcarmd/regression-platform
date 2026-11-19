@@ -72,6 +72,7 @@ public sealed class RunsController(ISender sender) : ApiControllerBase
                 projectId,
                 request.DatasetId,
                 request.Title,
+                request.Sprint ?? string.Empty,
                 request.Description,
                 request.Environment,
                 request.RunType,
@@ -178,6 +179,7 @@ public sealed class RunsController(ISender sender) : ApiControllerBase
                         : new RerunRunSettings(
                             request.DatasetId,
                             request.Title,
+                            request.Sprint ?? string.Empty,
                             request.Description,
                             request.Environment,
                             request.RunType,
@@ -255,6 +257,7 @@ public sealed class RunsController(ISender sender) : ApiControllerBase
                     id,
                     request.DatasetId,
                     request.Title,
+                    request.Sprint ?? string.Empty,
                     request.Description,
                     request.Environment,
                     request.RunType,
