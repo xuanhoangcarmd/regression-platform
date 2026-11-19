@@ -112,6 +112,7 @@ export class RunListPageComponent {
   protected readonly columns: IDataTableColumn[] = [
     { key: 'id', label: 'ID', widthClass: 'w-[110px]' },
     { key: 'title', label: 'Run Name' },
+    { key: 'dataset', label: 'Dataset', widthClass: 'w-[180px]' },
     { key: 'environment', label: 'Environment', align: 'center', widthClass: 'w-[110px]' },
     { key: 'metrics', label: 'Health (Metrics)', widthClass: 'w-[200px]' },
     { key: 'totalRequest', label: 'Total Requests', align: 'right', widthClass: 'w-[120px]' },

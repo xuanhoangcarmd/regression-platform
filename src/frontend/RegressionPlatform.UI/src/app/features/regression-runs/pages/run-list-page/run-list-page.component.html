@@ -68,16 +68,21 @@
           }
           {{ asRun(row).title }}
         </span>
-        @if (asRun(row).datasetName) {
-          <span class="flex items-center gap-1 text-body-sm text-secondary" title="Dataset">
-            <mat-icon class="!h-4 !w-4 text-[16px]">{{ datasetIcon }}</mat-icon>
-            {{ asRun(row).datasetName }}
-          </span>
-        }
         @if (asRun(row).description) {
           <span class="text-body-sm text-secondary">{{ asRun(row).description }}</span>
         }
       </div>
+    </ng-template>
+
+    <ng-template appCell="dataset" let-row>
+      @if (asRun(row).datasetName) {
+        <span class="flex items-center gap-1 text-body-sm text-on-surface">
+          <mat-icon class="!h-4 !w-4 shrink-0 text-[16px] text-secondary">{{ datasetIcon }}</mat-icon>
+          {{ asRun(row).datasetName }}
+        </span>
+      } @else {
+        <span class="text-body-sm text-secondary">—</span>
+      }
     </ng-template>
 
     <ng-template appCell="environment" let-row>
