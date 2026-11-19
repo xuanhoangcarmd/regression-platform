@@ -67,6 +67,7 @@ Examples of intended projects (multi-project is planned):
 ## Configured (`.mcp.json`)
 
 - **database** — SSE transport at `http://localhost:5011/sse`. Use it to inspect the database, list/describe tables, and run read queries against SQL Server instead of guessing the schema.
+- **regression-platform** — the platform's own MCP endpoint (`http://localhost:5000/mcp`, served by the local API; code in `src/backend/RegressionPlatform.API/Mcp/`). Use its tools to list datasets/runs, create / start / stop / continue / re-run runs, create compares and generate reports instead of clicking through the web UI. Config `Mcp:Enabled`, `Mcp:ApiKey` (required for non-local callers), `Mcp:AllowWrite`.
 
 ## Expected / planned
 
