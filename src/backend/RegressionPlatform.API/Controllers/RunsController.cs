@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using RegressionPlatform.API.Contracts;
 using RegressionPlatform.Application.Features.Runs.Commands.CreateRun;
 using RegressionPlatform.Application.Features.Runs.Commands.DeleteRun;
@@ -152,18 +153,43 @@ public sealed class RunsController(ISender sender) : ApiControllerBase
     ) => HandleResult(await sender.Send(new StartRunCommand(projectId, id), cancellationToken));
 
     /// <summary>
-    /// Re-run a finished run from scratch: discards its responses and queues it again. Returns 204;
-    /// 409 when the run is not finished or is used in a compare.
+    /// Re-run a finished run from scratch: applies the settings in the body when sent (same shape as
+    /// editing a run; no body = keep the current settings), discards its responses and queues it
+    /// again. Returns 204; 409 when the run is not finished or is used in a compare.
     /// </summary>
     [HttpPost("{id:long}/rerun")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> RerunRun(
         long id,
         [FromQuery] string projectId,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] CreateRunRequest? request,
         CancellationToken cancellationToken
-    ) => HandleResult(await sender.Send(new RerunRunCommand(projectId, id), cancellationToken));
+    ) =>
+        HandleResult(
+            await sender.Send(
+                new RerunRunCommand(
+                    projectId,
+                    id,
+                    request is null
+                        ? null
+                        : new RerunRunSettings(
+                            request.DatasetId,
+                            request.Title,
+                            request.Description,
+                            request.Environment,
+                            request.RunType,
+                            request.RequestLimitPerApi,
+                            request.ApiIds ?? [],
+                            request.MaxParallelApis ?? 1,
+                            request.MaxParallelRequestsPerApi ?? 1
+                        )
+                ),
+                cancellationToken
+            )
+        );
 
     /// <summary>
     /// Continue a Failed / Cancelled run: keeps its responses and runs only the requests without one.

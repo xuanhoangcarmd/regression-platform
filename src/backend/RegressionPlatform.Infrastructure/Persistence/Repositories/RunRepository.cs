@@ -220,7 +220,12 @@ public sealed class RunRepository(IDbConnectionFactory connectionFactory, IRunEx
         return true;
     }
 
-    public async Task<bool> ResetForRerunAsync(long id, CancellationToken cancellationToken)
+    public async Task<bool> ResetForRerunAsync(
+        long id,
+        DomainEntities.Run? settings,
+        IReadOnlyList<int>? apiIds,
+        CancellationToken cancellationToken
+    )
     {
         using var connection = connectionFactory.CreateConnection();
         connection.Open();
@@ -232,6 +237,44 @@ public sealed class RunRepository(IDbConnectionFactory connectionFactory, IRunEx
         {
             transaction.Rollback();
             return false;
+        }
+
+        if (settings is not null)
+        {
+            await connection.ExecuteAsync(
+                new CommandDefinition(
+                    RunSql.UpdateSettings,
+                    new
+                    {
+                        Id = id,
+                        settings.DatasetId,
+                        settings.Title,
+                        settings.Description,
+                        settings.Environment,
+                        settings.RunType,
+                        settings.RequestLimitPerApi,
+                        settings.MaxParallelApis,
+                        settings.MaxParallelRequestsPerApi,
+                    },
+                    transaction,
+                    cancellationToken: cancellationToken
+                )
+            );
+        }
+
+        if (apiIds is not null)
+        {
+            // Replace the API links (empty = all of the dataset's APIs).
+            await connection.ExecuteAsync(
+                new CommandDefinition(RunSql.DeleteApis, new { RunId = id }, transaction, cancellationToken: cancellationToken)
+            );
+            var apiRows = apiIds.Distinct().Select(apiId => new { RunId = id, ApiId = apiId }).ToList();
+            if (apiRows.Count > 0)
+            {
+                await connection.ExecuteAsync(
+                    new CommandDefinition(RunSql.InsertApi, apiRows, transaction, cancellationToken: cancellationToken)
+                );
+            }
         }
 
         await connection.ExecuteAsync(

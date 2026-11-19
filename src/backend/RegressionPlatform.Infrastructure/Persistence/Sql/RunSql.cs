@@ -45,6 +45,12 @@ internal static class RunSql
 
     public const string DeleteApis = "DELETE FROM RunApi WHERE RunId = @RunId;";
 
+    /// <summary>Applies new settings during a re-run reset (the status guard is in <see cref="ResetForRerun"/>).</summary>
+    public const string UpdateSettings =
+        "UPDATE Run SET DatasetId = @DatasetId, Title = @Title, Description = @Description, Environment = @Environment, "
+        + "RunType = @RunType, RequestLimitPerApi = @RequestLimitPerApi, MaxParallelApis = @MaxParallelApis, "
+        + "MaxParallelRequestsPerApi = @MaxParallelRequestsPerApi WHERE Id = @Id;";
+
     /// <summary>
     /// Per-API execution stats. Pass = OK (HTTP &lt; 400) and &lt;= 2000ms; Warning = OK but &gt; 2000ms;
     /// Failed = error or HTTP &gt;= 400.

@@ -1,4 +1,5 @@
 using MediatR;
+using RegressionPlatform.Application.Features.Datasets;
 using RegressionPlatform.Application.Features.Projects;
 using RegressionPlatform.Shared.Results;
 
@@ -7,6 +8,7 @@ namespace RegressionPlatform.Application.Features.Runs.Commands.RerunRun;
 public sealed class RerunRunCommandHandler(
     IRunRepository runRepository,
     IProjectRepository projectRepository,
+    IDatasetRepository datasetRepository,
     IRunExecutionQueue executionQueue
 ) : IRequestHandler<RerunRunCommand, Result>
 {
@@ -33,9 +35,34 @@ public sealed class RerunRunCommandHandler(
             ));
         }
 
-        // Atomically Completed/Failed/Cancelled → Queued (+ old responses removed). False = it is
-        // still Pending/Queued/Running, or another re-run already claimed it.
-        var reset = await runRepository.ResetForRerunAsync(request.RunId, cancellationToken);
+        // Optional new settings (same rules as editing): the dataset must belong to this project and be active.
+        IReadOnlyList<int>? apiIds = null;
+        if (request.Settings is { } settings)
+        {
+            var dataset = await datasetRepository.GetEntityAsync(settings.DatasetId, cancellationToken);
+            if (dataset is null || dataset.ProjectId != projectId.Value)
+            {
+                return Result.NotFound(new Error("Dataset.NotFound", $"Dataset {settings.DatasetId} was not found in this project."));
+            }
+            if (!dataset.IsActive)
+            {
+                return Result.Conflict(new Error("Dataset.Inactive", "This dataset is inactive and cannot be run."));
+            }
+
+            run.DatasetId = settings.DatasetId;
+            run.Title = settings.Title.Trim();
+            run.Description = string.IsNullOrWhiteSpace(settings.Description) ? null : settings.Description.Trim();
+            run.Environment = settings.Environment;
+            run.RunType = settings.RunType;
+            run.RequestLimitPerApi = settings.RequestLimitPerApi;
+            run.MaxParallelApis = settings.MaxParallelApis;
+            run.MaxParallelRequestsPerApi = settings.MaxParallelRequestsPerApi;
+            apiIds = settings.ApiIds;
+        }
+
+        // Atomically Completed/Failed/Cancelled → Queued (+ settings applied, old responses removed).
+        // False = it is still Pending/Queued/Running, or another re-run already claimed it.
+        var reset = await runRepository.ResetForRerunAsync(request.RunId, apiIds is null ? null : run, apiIds, cancellationToken);
         if (!reset)
         {
             return Result.Conflict(new Error(

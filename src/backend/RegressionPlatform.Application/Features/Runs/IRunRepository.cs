@@ -67,10 +67,16 @@ public interface IRunRepository
 
     /// <summary>
     /// Re-run reset, in one transaction: moves a finished run (Completed / Failed / Cancelled) back
-    /// to Queued, clears its timing + counts and deletes its captured responses (expected-response
-    /// overrides are kept). Returns false if the run was not finished (nothing is changed).
+    /// to Queued, applies <paramref name="settings"/> + <paramref name="apiIds"/> when given (null =
+    /// keep the current settings), clears its timing + counts and deletes its captured responses
+    /// (expected-response overrides are kept). Returns false if the run was not finished (nothing is changed).
     /// </summary>
-    Task<bool> ResetForRerunAsync(long id, CancellationToken cancellationToken);
+    Task<bool> ResetForRerunAsync(
+        long id,
+        DomainEntities.Run? settings,
+        IReadOnlyList<int>? apiIds,
+        CancellationToken cancellationToken
+    );
 
     /// <summary>
     /// Continue: moves a Failed / Cancelled run back to Queued, keeping its stored responses (the
