@@ -1,3 +1,4 @@
+using RegressionPlatform.API.Mcp;
 using RegressionPlatform.API.Middleware;
 using RegressionPlatform.Application;
 using RegressionPlatform.Infrastructure;
@@ -45,6 +46,21 @@ builder.Services.AddCors(options =>
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
+// MCP endpoint (/mcp): lets an AI client (Claude Code, …) create / start / continue runs, compares and
+// reports by chat. Tools call the same MediatR commands as the controllers. Stateless HTTP transport, so
+// it works behind a load balancer without sticky sessions. Guarded by McpAccessMiddleware (Mcp:ApiKey).
+builder.Services.Configure<McpOptions>(builder.Configuration.GetSection(McpOptions.SectionName));
+var mcpOptions = builder.Configuration.GetSection(McpOptions.SectionName).Get<McpOptions>() ?? new McpOptions();
+if (mcpOptions.Enabled)
+{
+    builder.Services
+        .AddMcpServer(options => options.ServerInfo = new() { Name = "regression-platform", Version = "1.0.0" })
+        .WithHttpTransport(options => options.Stateless = true)
+        .WithTools<CatalogTools>()
+        .WithTools<RunTools>()
+        .WithTools<CompareTools>();
+}
+
 var app = builder.Build();
 
 app.UseExceptionHandler();
@@ -63,6 +79,14 @@ else
 
 app.UseCors(DevCorsPolicy);
 app.MapControllers();
+if (mcpOptions.Enabled)
+{
+    app.UseWhen(
+        context => context.Request.Path.StartsWithSegments("/mcp"),
+        mcp => mcp.UseMiddleware<McpAccessMiddleware>()
+    );
+    app.MapMcp("/mcp");
+}
 app.MapHealthChecks("/health");
 
 app.Run();
