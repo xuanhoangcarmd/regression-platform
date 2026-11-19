@@ -16,7 +16,8 @@ internal static class RunSql
         + "            OR EXISTS (SELECT 1 FROM CompareResult cr WHERE cr.RunAId = Run.Id OR cr.RunBId = Run.Id) "
         + "          THEN 1 ELSE 0 END AS BIT) AS HasCompare, "
         + "Sprint, DatasetId, "
-        + "(SELECT d.Name FROM Dataset d WHERE d.Id = Run.DatasetId) AS DatasetName";
+        + "(SELECT d.Name FROM Dataset d WHERE d.Id = Run.DatasetId) AS DatasetName, "
+        + "Language";
 
     public const string GetByProject =
         $"SELECT {Columns} FROM Run WHERE ProjectId = @ProjectId ORDER BY CreatedDate DESC, Id DESC;";

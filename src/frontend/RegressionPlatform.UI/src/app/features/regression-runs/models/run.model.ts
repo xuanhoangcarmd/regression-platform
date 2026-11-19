@@ -182,6 +182,8 @@ export interface IRun {
   /** Dataset the run executes (null only if it no longer exists). */
   datasetId?: number | null;
   datasetName?: string | null;
+  /** API language override (sent in the configuration's language header); null = configured value. */
+  language?: string | null;
   /** APIs the run targets (picked APIs, or all of its dataset's APIs). Only set by the list endpoint. */
   apis?: IRunApiRef[];
 }

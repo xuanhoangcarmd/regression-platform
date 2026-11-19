@@ -124,6 +124,7 @@ export class RunService {
         run.title.toLowerCase().includes(term) ||
         (run.sprint ?? '').toLowerCase().includes(term) ||
         (run.datasetName ?? '').toLowerCase().includes(term) ||
+        (run.language ?? '').toLowerCase().includes(term) ||
         (run.description ?? '').toLowerCase().includes(term);
       return matchesStatus && matchesEnvironment && matchesSprint && matchesDataset && matchesApi && matchesTerm;
     });

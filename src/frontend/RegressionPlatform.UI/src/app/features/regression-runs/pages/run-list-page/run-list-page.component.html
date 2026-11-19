@@ -59,6 +59,13 @@
               >{{ asRun(row).sprint }}</span
             >
           }
+          @if (asRun(row).language) {
+            <span
+              class="shrink-0 rounded bg-primary-container px-1.5 py-0.5 text-label-xs font-label-xs text-on-primary-container"
+              title="Language override"
+              >{{ asRun(row).language }}</span
+            >
+          }
           {{ asRun(row).title }}
         </span>
         @if (asRun(row).datasetName) {
