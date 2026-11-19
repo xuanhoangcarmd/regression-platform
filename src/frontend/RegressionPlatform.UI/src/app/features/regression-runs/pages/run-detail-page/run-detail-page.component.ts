@@ -41,6 +41,9 @@ type ApiRunStatus = 'Completed' | 'Failed';
 
 type ApiRunStatusFilter = 'all' | ApiRunStatus;
 
+/** Header actions that need a confirmation: run everything again, or continue where it stopped. */
+type RunAction = 'rerun' | 'resume';
+
 interface IRunTab {
   key: RunDetailTab;
   label: string;
@@ -153,10 +156,15 @@ export class RunDetailPageComponent {
   protected readonly detail = signal<IRunDetail | null>(null);
   protected readonly loading = signal(true);
 
-  /** Re-run all: confirm modal open / request in flight / server error shown in the modal. */
-  protected readonly rerunConfirmOpen = signal(false);
-  protected readonly rerunning = signal(false);
-  protected readonly rerunError = signal<string | null>(null);
+  /** Re-run all / Continue: the action awaiting confirmation, request in flight, server error in the modal. */
+  protected readonly pendingAction = signal<RunAction | null>(null);
+  protected readonly actionBusy = signal(false);
+  protected readonly actionError = signal<string | null>(null);
+
+  /** Responses already stored in this run (per-API statistics are computed from them). */
+  protected readonly storedResponseCount = computed(() =>
+    (this.detail()?.apiStatistics ?? []).reduce((sum, stat) => sum + stat.requestCount, 0),
+  );
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly activeTab = signal<RunDetailTab>('summary');
 
@@ -364,39 +372,43 @@ export class RunDetailPageComponent {
     return status === 'Completed' || status === 'Failed' || status === 'Cancelled';
   }
 
-  protected openRerunConfirm(): void {
-    this.rerunError.set(null);
-    this.rerunConfirmOpen.set(true);
+  /** A Failed / Cancelled run can continue from where it stopped (the backend enforces the same rule). */
+  protected canResume(status: RunStatus): boolean {
+    return status === 'Failed' || status === 'Cancelled';
   }
 
-  protected cancelRerun(): void {
-    if (!this.rerunning()) {
-      this.rerunConfirmOpen.set(false);
+  protected openAction(action: RunAction): void {
+    this.actionError.set(null);
+    this.pendingAction.set(action);
+  }
+
+  protected cancelAction(): void {
+    if (!this.actionBusy()) {
+      this.pendingAction.set(null);
     }
   }
 
-  /** Re-runs every request of this run, then goes to the Runs list, which tracks its progress. */
-  protected confirmRerun(): void {
-    if (this.rerunning()) {
+  /** Runs the confirmed action, then goes to the Runs list, which tracks the run's progress. */
+  protected confirmAction(): void {
+    const action = this.pendingAction();
+    if (!action || this.actionBusy()) {
       return;
     }
-    this.rerunning.set(true);
-    this.rerunError.set(null);
-    this.api
-      .rerun(this.runId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.rerunning.set(false);
-          this.rerunConfirmOpen.set(false);
-          this.router.navigate(['..'], { relativeTo: this.route });
-        },
-        error: (problem: IProblemDetails) => {
-          // Keep the modal open with the reason (e.g. the run is used in a compare).
-          this.rerunning.set(false);
-          this.rerunError.set(problem?.detail || 'Failed to re-run the run.');
-        },
-      });
+    this.actionBusy.set(true);
+    this.actionError.set(null);
+    const request$ = action === 'rerun' ? this.api.rerun(this.runId) : this.api.resume(this.runId);
+    request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.actionBusy.set(false);
+        this.pendingAction.set(null);
+        this.router.navigate(['..'], { relativeTo: this.route });
+      },
+      error: (problem: IProblemDetails) => {
+        // Keep the modal open with the reason (e.g. the run is used in a compare).
+        this.actionBusy.set(false);
+        this.actionError.set(problem?.detail || (action === 'rerun' ? 'Failed to re-run the run.' : 'Failed to continue the run.'));
+      },
+    });
   }
 
   /** After a request is re-run in the Results tab, reload the Summary so its API stats + counts refresh. */

@@ -117,6 +117,11 @@ export class RunApiService {
     return this.http.post<void>(`${this.baseUrl}/${id}/rerun`, null, { params: this.projectParams() });
   }
 
+  /** Continues a Failed / Cancelled run: keeps its responses and runs only the requests without one. */
+  resume(id: number): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/${id}/resume`, null, { params: this.projectParams() });
+  }
+
   /** Re-runs a single request inside a run and updates its stored result. */
   rerunRequest(id: number, requestId: number): Observable<void> {
     return this.http.post<void>(`${this.baseUrl}/${id}/responses/${requestId}/rerun`, null, { params: this.projectParams() });
