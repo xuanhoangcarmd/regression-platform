@@ -5,7 +5,6 @@ using ModelContextProtocol.Server;
 using RegressionPlatform.Application.Features.Compare.Commands.CreateCompare;
 using RegressionPlatform.Application.Features.Compare.Commands.StartCompare;
 using RegressionPlatform.Application.Features.Compare.Queries.GetCompareById;
-using RegressionPlatform.Application.Features.Compare.Queries.GetCompareChangeSummary;
 using RegressionPlatform.Application.Features.Compare.Queries.GetCompares;
 using RegressionPlatform.Application.Features.Report.Commands.GenerateReport;
 using RegressionPlatform.Application.Features.Report.Queries.GetReportById;
@@ -62,23 +61,17 @@ public sealed class CompareTools
     }
 
     [McpServerTool(Name = "get_compare", ReadOnly = true)]
-    [Description("Gets one compare: status, progress, counts (unchanged / changed / added / removed / failed) and a summary of the changed fields once it has completed.")]
+    [Description(
+        "Gets one compare: status, progress and counts (unchanged / changed / added / removed / failed). "
+        + "Poll it until Completed, then review the changes with get_compare_overview → list_change_patterns "
+        + "(paged, distinct) instead of reading raw responses."
+    )]
     public static async Task<object> GetCompare(
         ISender sender,
         [Description("Project code, e.g. 'AAP'.")] string projectCode,
         [Description("Compare id.")] long compareId,
         CancellationToken cancellationToken = default
-    )
-    {
-        var summary = McpToolSupport.Unwrap(await sender.Send(new GetCompareByIdQuery(projectCode, compareId), cancellationToken));
-        object? changes = null;
-        if (string.Equals(summary.Status, "Completed", StringComparison.OrdinalIgnoreCase))
-        {
-            var changeSummary = await sender.Send(new GetCompareChangeSummaryQuery(projectCode, compareId), cancellationToken);
-            changes = changeSummary.IsSuccess ? changeSummary.Value : null;
-        }
-        return new { compare = summary, changes };
-    }
+    ) => McpToolSupport.Unwrap(await sender.Send(new GetCompareByIdQuery(projectCode, compareId), cancellationToken));
 
     [McpServerTool(Name = "generate_report", Destructive = false)]
     [Description("Generates (or refreshes) the report of a Completed compare. Returns the report summary with its id.")]

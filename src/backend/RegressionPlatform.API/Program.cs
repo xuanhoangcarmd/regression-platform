@@ -58,7 +58,8 @@ if (mcpOptions.Enabled)
         .WithHttpTransport(options => options.Stateless = true)
         .WithTools<CatalogTools>()
         .WithTools<RunTools>()
-        .WithTools<CompareTools>();
+        .WithTools<CompareTools>()
+        .WithTools<CompareReviewTools>();
 }
 
 var app = builder.Build();
