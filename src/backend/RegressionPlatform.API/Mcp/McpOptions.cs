@@ -24,4 +24,10 @@ public sealed class McpOptions
     /// compares, generate reports). False = read-only tools only. Default true.
     /// </summary>
     public bool AllowWrite { get; set; } = true;
+
+    /// <summary>
+    /// Base URL of the web UI, used to build links tools hand to the user (e.g. a generated payload page).
+    /// Default the local dev UI.
+    /// </summary>
+    public string WebBaseUrl { get; set; } = "http://localhost:4200";
 }

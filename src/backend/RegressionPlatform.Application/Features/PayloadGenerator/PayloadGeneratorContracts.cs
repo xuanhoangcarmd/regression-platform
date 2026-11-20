@@ -1,5 +1,4 @@
 using System.Text.Json;
-using RegressionPlatform.Application.Features.Compare.Review;
 using RegressionPlatform.Shared.Results;
 
 namespace RegressionPlatform.Application.Features.PayloadGenerator;
@@ -18,21 +17,25 @@ public interface IPayloadGeneratorClient
 public sealed record GeneratedPayload(string Payload, JsonElement? Warnings);
 
 /// <summary>
-/// One page of a generated payload. The payload is cut into character chunks: concatenate the chunks of
-/// pages 1..totalPages in order to rebuild it (check with totalLength / sha256). Page counts are in
-/// characters: page.totalItems = payload length, page.returnedItems = characters in this chunk.
+/// Result of generating a payload for a client that must NOT receive the payload itself (e.g. an AI over MCP):
+/// a short-lived token to open it on the web page, plus small facts to confirm it matches the request.
 /// </summary>
-public sealed record PayloadPageResponse(
-    string PayloadId,
-    string Encoding,
+public sealed record GeneratedPayloadTicket(
+    string Token,
+    DateTime ExpiresAtUtc,
+    int TotalLength,
+    string Sha256,
+    JsonElement Request,
+    JsonElement? Warnings
+);
+
+/// <summary>A stored payload, read by the web page through its token.</summary>
+public sealed record GeneratedPayloadResponse(
+    string Token,
+    string Payload,
     int TotalLength,
     string Sha256,
     DateTime ExpiresAtUtc,
-    JsonElement? Request,
-    JsonElement? Warnings,
-    string Chunk,
-    ReviewPageInfo Page
+    JsonElement Request,
+    JsonElement? Warnings
 );
-
-/// <summary>A generated payload kept in memory so its pages can be fetched one by one.</summary>
-public sealed record StoredPayload(string PayloadId, string Payload, string Sha256, JsonElement Request, JsonElement? Warnings, DateTime ExpiresAtUtc);
