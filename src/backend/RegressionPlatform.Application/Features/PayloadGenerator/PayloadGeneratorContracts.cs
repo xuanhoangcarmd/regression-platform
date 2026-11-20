@@ -11,7 +11,27 @@ public interface IPayloadGeneratorClient
     /// <c>/generate-raw-payload</c> and returns the generated payload (base64 text) and the service's warnings.
     /// </summary>
     Task<Result<GeneratedPayload>> GenerateRawPayloadAsync(JsonElement request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// GETs a reference list of the generator (<c>vin-enums</c>, <c>oem-system-enums</c> or <c>freeze-frame-items</c>)
+    /// as raw JSON — the ids the request fields expect.
+    /// </summary>
+    Task<Result<JsonElement>> GetReferenceAsync(string path, CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// One value a payload request field can take, from the generator's reference lists.
+/// Only the members that apply to the list are set (e.g. MakeId for OEM systems, Unit/Pid for freeze-frame items).
+/// </summary>
+public sealed record PayloadOption(
+    int? Id,
+    string Name,
+    int? MakeId = null,
+    int? OemMakeId = null,
+    string? Description = null,
+    string? Unit = null,
+    int? Pid = null
+);
 
 /// <summary>Generator output: the payload text and its warnings (JSON array, null when absent).</summary>
 public sealed record GeneratedPayload(string Payload, JsonElement? Warnings);

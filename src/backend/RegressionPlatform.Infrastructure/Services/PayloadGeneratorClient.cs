@@ -75,5 +75,37 @@ public sealed class PayloadGeneratorClient(HttpClient httpClient, ILogger<Payloa
         }
     }
 
+    public async Task<Result<JsonElement>> GetReferenceAsync(string path, CancellationToken cancellationToken)
+    {
+        if (httpClient.BaseAddress is null)
+        {
+            return Result<JsonElement>.Failure(new Error("PayloadGenerator.NotConfigured", "PayloadGenerator:BaseUrl is not configured."));
+        }
+
+        try
+        {
+            using var response = await httpClient.GetAsync(path, cancellationToken);
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return Result<JsonElement>.Failure(
+                    new Error("PayloadGenerator.Failed", $"Payload generator returned {(int)response.StatusCode} for {path}: {Cut(body)}")
+                );
+            }
+
+            using var document = JsonDocument.Parse(body);
+            return Result<JsonElement>.Success(document.RootElement.Clone());
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            logger.LogWarning(ex, "Payload generator reference call {Path} failed", path);
+            return Result<JsonElement>.Failure(new Error("PayloadGenerator.Unavailable", $"Payload generator call failed: {ex.Message}"));
+        }
+    }
+
     private static string Cut(string text) => text.Length <= MaxErrorChars ? text : text[..MaxErrorChars] + "…";
 }
