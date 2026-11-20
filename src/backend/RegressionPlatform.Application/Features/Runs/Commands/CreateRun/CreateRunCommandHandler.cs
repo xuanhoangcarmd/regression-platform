@@ -35,14 +35,19 @@ public sealed class CreateRunCommandHandler(
             return Result<RunResponse>.Conflict(new Error("Dataset.Inactive", "This dataset is inactive and cannot be run."));
         }
 
+        if (await RunRules.CheckApiIdsAsync(datasetRepository, request.DatasetId, request.ApiIds, cancellationToken) is { } apiError)
+        {
+            return Result<RunResponse>.ValidationFailure([apiError]);
+        }
+
         var run = new DomainEntities.Run
         {
             ProjectId = projectId.Value,
             DatasetId = request.DatasetId,
-            Title = request.Title,
+            Title = request.Title.Trim(),
             Sprint = request.Sprint.Trim(),
             Language = string.IsNullOrWhiteSpace(request.Language) ? null : request.Language.Trim(),
-            Description = request.Description,
+            Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
             Environment = request.Environment,
             RunType = request.RunType,
             RequestLimitPerApi = request.RequestLimitPerApi,
