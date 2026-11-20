@@ -31,7 +31,7 @@ public sealed class PayloadRequestInput
     public bool? Obd2Mil { get; init; }
 
     [JsonPropertyName("FF_DTC")]
-    [Description("[Payload Settings › Freeze Frame DTC] The ONE DTC that triggered the freeze-frame snapshot (not the DTC list — that is BufECU_DTCs). SAE format P/C/B/U + 0–3 + 3 hex, e.g. 'P0420'. Modal default 'P0420'. Synced into ECU Freeze Frame as 'DTC that caused required freeze frame data storage'. '' = no freeze-frame DTC.")]
+    [Description("[Payload Settings › Freeze Frame DTC] The ONE DTC that triggered the freeze-frame snapshot (not the DTC list — that is BufECU_DTCs). SAE format P/C/B/U + 0–3 + 3 hex, e.g. 'P0420'. Modal default 'P0420'. Synced into ECU Freeze Frame as 'DTC that caused required freeze frame data storage'. '' = no freeze-frame DTC. PrimaryDtc rule: the payload's PrimaryDtc (MIL-causing DTC) is set only when FF_DTC is ALSO in BufECU_DTCs; left out, it becomes the first OBDII DTC.")]
     public string? FfDtc { get; init; }
 
     [JsonPropertyName("LedStatus")]
@@ -53,7 +53,7 @@ public sealed class PayloadRequestInput
     // ===== OBDII DTCs / TCU DTCs / OEM DTCs =====
 
     [JsonPropertyName("BufECU_DTCs")]
-    [Description("[OBDII DTCs (ECU → DtcsEcmRaw)] Generic OBD-II DTC list of the engine computer — use this for 'OBDII / MIL codes'. Modal default [{Code:'P0420', Type:'Stored'}]. [] = no ECU DTCs.")]
+    [Description("[OBDII DTCs (ECU → DtcsEcmRaw)] Generic OBD-II DTC list of the engine computer — use this for 'OBDII / MIL codes'. Modal default [{Code:'P0420', Type:'Stored'}]; left out, it holds FF_DTC. [] = no ECU DTCs. Include the FF_DTC code here for the payload to have a PrimaryDtc.")]
     public IReadOnlyList<PayloadDtcInput>? EcuDtcs { get; init; }
 
     [JsonPropertyName("BufTCU_DTCs")]

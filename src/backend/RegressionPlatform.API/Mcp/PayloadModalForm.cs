@@ -120,12 +120,32 @@ public static class PayloadModalForm
         if (input.Obd2Mil is null && obd2Mil is null) used.Add("OBD2_MIL");
         var milOn = obd2Mil ?? true;
         ffDtc ??= FfDtcFromFreezeFrame(ecuFreezeFrame);
+
+        // PrimaryDtc rule: the decoded PrimaryDtc (MIL-causing DTC) is only set when the freeze-frame DTC is
+        // also one of the OBDII DTCs. Keep the two consistent instead of mixing a user list with a default.
+        var firstEcuCode = input.EcuDtcs?.Select(dtc => dtc.Code?.Trim()).FirstOrDefault(code => !string.IsNullOrEmpty(code));
+        if (ffDtc is null && firstEcuCode is not null)
+        {
+            ffDtc = firstEcuCode;
+            notes.Add($"FF_DTC set to {ffDtc} (the first OBDII DTC) so the payload's PrimaryDtc is that code.");
+        }
         if (input.FfDtc is null && ffDtc is null) used.Add("FF_DTC");
         ffDtc ??= "P0420";
 
         SyncMil(ecuMonitors, milOn);
         SyncMil(tcuMonitors, milOn);
         SyncFfDtc(ecuFreezeFrame, ffDtc);
+
+        // OBDII DTCs left out: the modal default list, but holding the freeze-frame DTC (modal default P0420 = P0420).
+        var ecuDtcs = (JsonArray)PickNode(
+            input.EcuDtcs,
+            () => new JsonArray(new JsonObject { ["Code"] = ffDtc.Length > 0 ? ffDtc : "P0420", ["Type"] = "Stored" }),
+            "BufECU_DTCs"
+        );
+        if (ffDtc.Length > 0 && !ecuDtcs.OfType<JsonObject>().Any(dtc => string.Equals((string?)dtc["Code"], ffDtc, StringComparison.OrdinalIgnoreCase)))
+        {
+            notes.Add($"FF_DTC {ffDtc} is not in the OBDII DTCs, so the payload's PrimaryDtc will be null. Add {ffDtc} to BufECU_DTCs (or set FF_DTC to one of them) if a PrimaryDtc is expected.");
+        }
 
         var oemMake = Pick(input.OemMakeEnum, 4, "OemMakeEnum");
         var oemDtcs = new JsonArray();
@@ -209,7 +229,7 @@ public static class PayloadModalForm
             ["TCU_Monitors"] = tcuMonitors,
             ["ECU_FreezeFrame"] = ecuFreezeFrame,
             ["TCU_FreezeFrame"] = PickNode(input.TcuFreezeFrame, () => new JsonArray(), "TCU_FreezeFrame"),
-            ["BufECU_DTCs"] = PickNode(input.EcuDtcs, () => new JsonArray(new JsonObject { ["Code"] = "P0420", ["Type"] = "Stored" }), "BufECU_DTCs"),
+            ["BufECU_DTCs"] = ecuDtcs,
             ["BufTCU_DTCs"] = PickNode(input.TcuDtcs, () => new JsonArray(), "BufTCU_DTCs"),
         };
 

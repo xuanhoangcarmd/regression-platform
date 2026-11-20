@@ -38,6 +38,8 @@ public sealed class PayloadTools
         + "or propose concrete ones and say so. Ids (Vehicle Profile, OEM make/system/sub-system, freeze-frame item names) come from "
         + "lookup_payload_options — never guess an id. The modal's sync rules are applied: OBD2_MIL ↔ the MIL entry of ECU/TCU Monitors, "
         + "FF_DTC ↔ the ECU Freeze Frame DTC entry, VIN → Vehicle Profile. "
+        + "PrimaryDtc (the MIL-causing DTC the decoder reports) is only set when FF_DTC is also one of the OBDII DTCs (BufECU_DTCs): "
+        + "give only one of them and the tool fills the other to match; give both and keep them consistent. "
         + "Returns link, expiresAtUtc, totalLength, sha256, the full request sent, defaultsUsed (fields left at the modal default — tell the "
         + "user which defaults were used), notes (consistency warnings) and the generator's warnings."
     )]
