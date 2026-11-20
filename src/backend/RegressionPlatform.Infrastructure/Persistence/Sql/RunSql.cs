@@ -17,7 +17,13 @@ internal static class RunSql
         + "          THEN 1 ELSE 0 END AS BIT) AS HasCompare, "
         + "Sprint, DatasetId, "
         + "(SELECT d.Name FROM Dataset d WHERE d.Id = Run.DatasetId) AS DatasetName, "
-        + "Language";
+        + "Language, "
+        // ConfiguredLanguage: value of the (non-secret) header marked as language in the run's
+        // environment configuration — what the run sends when it has no Language override.
+        + "(SELECT TOP 1 h.HeaderValue FROM ProjectConfiguration pc "
+        + " INNER JOIN ProjectConfigurationHeader h ON h.ConfigurationId = pc.Id "
+        + " WHERE pc.ProjectId = Run.ProjectId AND pc.Environment = Run.Environment "
+        + "   AND h.IsLanguage = 1 AND h.IsSecret = 0) AS ConfiguredLanguage";
 
     public const string GetByProject =
         $"SELECT {Columns} FROM Run WHERE ProjectId = @ProjectId ORDER BY CreatedDate DESC, Id DESC;";
