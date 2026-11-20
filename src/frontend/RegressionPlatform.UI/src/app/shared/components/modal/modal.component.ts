@@ -6,7 +6,7 @@ import { AppIconsConstants } from '@core/constants';
 
 import { ButtonComponent, ButtonVariant } from '../button/button.component';
 
-export type ModalSize = 'sm' | 'md' | 'lg';
+export type ModalSize = 'sm' | 'md' | 'lg' | 'xl';
 /** `update` → primary confirm button; `remove` → red confirm + warning icon. */
 export type ModalType = 'update' | 'remove';
 
@@ -114,6 +114,7 @@ export class ModalComponent {
     sm: 'max-w-sm',
     md: 'max-w-md',
     lg: 'max-w-lg',
+    xl: 'max-w-3xl',
   };
 
   protected readonly sizeClass = computed(() => ModalComponent.sizes[this.size()]);
