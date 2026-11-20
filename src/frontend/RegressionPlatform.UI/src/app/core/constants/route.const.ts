@@ -12,6 +12,8 @@ export const RouteConstants = {
   compare: 'compare',
   reports: 'reports',
   settings: 'settings',
+  /** Generated payload shared by link: /payloads/:token */
+  payloads: 'payloads',
 } as const;
 
 /**
