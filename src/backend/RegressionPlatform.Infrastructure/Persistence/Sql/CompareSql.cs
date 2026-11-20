@@ -161,6 +161,27 @@ internal static class CompareSql
         + "INNER JOIN Api a ON a.Id = req.ApiId "
         + "WHERE cd.CompareResultId = @CompareResultId AND cd.DiffJson IS NOT NULL;";
 
+    /// <summary>One request's field diff (column order matches CompareRequestDiff); '[]' when it has no differences.</summary>
+    public const string GetRequestDiff =
+        "SELECT cd.RequestId, req.ApiId, a.Name AS ApiName, a.Method, a.Endpoint, COALESCE(cd.DiffJson, '[]') AS DiffJson "
+        + "FROM CompareDetail cd "
+        + "INNER JOIN ApiRequest req ON req.Id = cd.RequestId "
+        + "INNER JOIN Api a ON a.Id = req.ApiId "
+        + "WHERE cd.CompareResultId = @CompareResultId AND cd.RequestId = @RequestId;";
+
+    /// <summary>Failed requests with both sides' effective status / error (column order matches CompareFailureRow).</summary>
+    public const string GetFailures =
+        "SELECT cd.RequestId, req.ApiId, a.Name AS ApiName, a.Method, a.Endpoint, "
+        + StatusColumns + ", "
+        + ErrorColumns + " "
+        + "FROM CompareDetail cd "
+        + "INNER JOIN ApiRequest req ON req.Id = cd.RequestId "
+        + "INNER JOIN Api a ON a.Id = req.ApiId "
+        + "LEFT JOIN RunResponse ra ON ra.RunId = @RunAId AND ra.RequestId = cd.RequestId "
+        + "LEFT JOIN RunResponse rb ON rb.RunId = @RunBId AND rb.RequestId = cd.RequestId "
+        + ExpectedJoins
+        + "WHERE cd.CompareResultId = @CompareResultId AND cd.Result = 'Failed';";
+
     // ----- Query: single request diff + both runs' bodies (column order matches CompareDetailDiffResponse) -----
 
     public const string DetailDiff =

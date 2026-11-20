@@ -40,6 +40,17 @@ public interface ICompareRepository
     /// <summary>All non-empty per-request field diffs for a result (for the change summary).</summary>
     Task<IReadOnlyList<CompareRequestDiff>> GetDiffsAsync(long compareResultId, CancellationToken cancellationToken);
 
+    /// <summary>The stored field diff of one request in a result (DiffJson '[]' when it has none), or null if not in the result.</summary>
+    Task<CompareRequestDiff?> GetRequestDiffAsync(long compareResultId, long requestId, CancellationToken cancellationToken);
+
+    /// <summary>Failed requests of a result with both runs' effective status code and error message.</summary>
+    Task<IReadOnlyList<Review.CompareFailureRow>> GetFailuresAsync(
+        long compareResultId,
+        long runAId,
+        long runBId,
+        CancellationToken cancellationToken
+    );
+
     /// <summary>Paged per-request detail list, with search + result filter.</summary>
     Task<PagedResult<CompareDetailListItem>> GetDetailsPagedAsync(
         CompareDetailListParameters parameters,

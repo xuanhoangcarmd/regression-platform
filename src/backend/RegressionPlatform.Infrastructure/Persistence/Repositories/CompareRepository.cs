@@ -5,6 +5,7 @@ using RegressionPlatform.Application.Features.Compare;
 using RegressionPlatform.Application.Features.Compare.Contracts;
 using RegressionPlatform.Application.Features.Runs.Contracts;
 using RegressionPlatform.Infrastructure.Persistence.Sql;
+using RegressionPlatform.Application.Features.Compare.Review;
 using RegressionPlatform.Infrastructure.Services;
 using RegressionPlatform.Shared.Pagination;
 using DomainEntities = RegressionPlatform.Domain.Entities;
@@ -223,6 +224,36 @@ public sealed class CompareRepository(IDbConnectionFactory connectionFactory) : 
         using var connection = connectionFactory.CreateConnection();
         var rows = await connection.QueryAsync<CompareRequestDiff>(
             new CommandDefinition(CompareSql.GetDiffs, new { CompareResultId = compareResultId }, cancellationToken: cancellationToken)
+        );
+        return rows.ToList();
+    }
+
+    public async Task<CompareRequestDiff?> GetRequestDiffAsync(long compareResultId, long requestId, CancellationToken cancellationToken)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        return await connection.QuerySingleOrDefaultAsync<CompareRequestDiff>(
+            new CommandDefinition(
+                CompareSql.GetRequestDiff,
+                new { CompareResultId = compareResultId, RequestId = requestId },
+                cancellationToken: cancellationToken
+            )
+        );
+    }
+
+    public async Task<IReadOnlyList<CompareFailureRow>> GetFailuresAsync(
+        long compareResultId,
+        long runAId,
+        long runBId,
+        CancellationToken cancellationToken
+    )
+    {
+        using var connection = connectionFactory.CreateConnection();
+        var rows = await connection.QueryAsync<CompareFailureRow>(
+            new CommandDefinition(
+                CompareSql.GetFailures,
+                new { CompareResultId = compareResultId, RunAId = runAId, RunBId = runBId },
+                cancellationToken: cancellationToken
+            )
         );
         return rows.ToList();
     }
