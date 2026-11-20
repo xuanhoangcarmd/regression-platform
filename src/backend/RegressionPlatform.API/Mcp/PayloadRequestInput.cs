@@ -3,116 +3,123 @@ using System.Text.Json.Serialization;
 
 namespace RegressionPlatform.API.Mcp;
 
-// Typed input of the generate_payload tool. The [Description] of every field is published in the MCP tool
-// schema so the AI knows what each field means and which values are valid. JSON names match the Payload V6
-// Generator's GenerateRawPayloadRequest exactly (it is forwarded as is). Rule for every field: leave it out
-// (null) unless the user asked for it — the generator then keeps its own default/template value.
-// Values and formats mirror the web UI's Payload Generator (payload-generator-modal).
+// Input of the generate_payload tool, laid out like the web UI's Payload Generator modal. Every field's
+// [Description] (published in the MCP tool schema) gives: [Section › Label] as shown in the modal, what it
+// means, valid values, and the modal's default. A field left out (null) takes the MODAL DEFAULT — exactly as
+// if the user had opened the modal and only changed what they asked for. get_payload_defaults lists them all.
+// The tool then applies the modal's sync rules (MIL → MIL monitor, Freeze Frame DTC → ECU freeze frame,
+// VIN → Vehicle Profile) and sends the full form to the Payload V6 Generator.
 
-/// <summary>Raw payload request for the Payload V6 Generator.</summary>
-[Description("What the generated payload must contain. Fill ONLY the fields the user asked for; leave the rest out so the generator uses its defaults.")]
+/// <summary>Payload Generator form (same sections and fields as the web modal).</summary>
+[Description("The Payload Generator form. Set only what the user asked for; every field left out keeps the modal default (see get_payload_defaults).")]
 public sealed class PayloadRequestInput
 {
-    // ----- Vehicle -----
+    // ===== Vehicle =====
 
     [JsonPropertyName("Vin")]
-    [Description("Vehicle VIN, 17 characters, e.g. '1FTFW1ET5DFC10312'. Also copied into VinProfile.Vin when VinProfile is set.")]
+    [Description("[Vehicle › VIN] 17-character VIN. Modal default '1N4BL3AP5DC125177' (2013 Nissan). Also written to Vehicle Profile.")]
     public string? Vin { get; init; }
 
-    [JsonPropertyName("VinProfile")]
-    [Description("Decoded vehicle identity (year/make/model/engine…) as generator ids. Set only when the user specifies the vehicle beyond the VIN; look every id up with lookup_payload_options.")]
-    public PayloadVinProfileInput? VinProfile { get; init; }
-
     [JsonPropertyName("UsbProductId")]
-    [Description("USB product id of the scan tool that 'captured' the payload, 0–65535. Web UI default 1688 (0x698). Leave out unless the user names a tool/product id.")]
+    [Description("[Vehicle › USB Product ID] Product id of the scan tool that captured the payload, 0–65535. Modal default 1688 (0x698).")]
     public int? UsbProductId { get; init; }
 
-    // ----- Lamps / status -----
+    // ===== Payload Settings =====
 
     [JsonPropertyName("OBD2_MIL")]
-    [Description("OBD-II Malfunction Indicator Lamp (check-engine light): true = ON, false = OFF.")]
+    [Description("[Payload Settings › OBD2 MIL (Check Engine)] Check-engine lamp: true = ON, false = OFF. Modal default true. Synced into the 'Malfunction Indicator Lamp (MIL)' entry of ECU and TCU Monitors (1 = ON, 0 = OFF).")]
     public bool? Obd2Mil { get; init; }
 
+    [JsonPropertyName("FF_DTC")]
+    [Description("[Payload Settings › Freeze Frame DTC] The ONE DTC that triggered the freeze-frame snapshot (not the DTC list — that is BufECU_DTCs). SAE format P/C/B/U + 0–3 + 3 hex, e.g. 'P0420'. Modal default 'P0420'. Synced into ECU Freeze Frame as 'DTC that caused required freeze frame data storage'. '' = no freeze-frame DTC.")]
+    public string? FfDtc { get; init; }
+
     [JsonPropertyName("LedStatus")]
-    [Description("Tool LED result: 'Red' (problems found), 'Yellow' (warning / pending) or 'Green' (no problems). Exact casing.")]
+    [Description("[Payload Settings › LED Status] Tool LED result: 'Red' (faults), 'Yellow' (warning / pending), 'Green' (no faults). Modal default 'Red'.")]
     public string? LedStatus { get; init; }
 
     [JsonPropertyName("SIL")]
-    [Description("Service Indicator Lamp: 'ON' or 'OFF'.")]
+    [Description("[Payload Settings › SIL (Service Light)] 'ON' or 'OFF'. Modal default 'ON'.")]
     public string? Sil { get; init; }
 
     [JsonPropertyName("ABSLightStatus")]
-    [Description("ABS warning light: 'ON', 'OFF', 'Not Supported', or '' (empty = no ABS light data).")]
+    [Description("[Payload Settings › ABS Light] 'ON', 'OFF', 'Not Supported' or '' (empty). Modal default 'ON'.")]
     public string? AbsLightStatus { get; init; }
 
     [JsonPropertyName("TPMSLightStatus")]
-    [Description("TPMS (tire pressure) warning light: 'ON', 'OFF', 'Not Supported', or '' (empty = no TPMS light data).")]
+    [Description("[Payload Settings › TPMS Light] 'ON', 'OFF', 'Not Supported' or '' (empty). Modal default 'OFF'.")]
     public string? TpmsLightStatus { get; init; }
 
-    // ----- DTCs -----
-
-    [JsonPropertyName("FF_DTC")]
-    [Description("DTC that triggered the freeze frame. SAE format: first letter P/C/B/U, then 0–3, then 3 hex digits (e.g. 'P0420', 'U0100'); 3-byte SAE codes add 2 more hex digits (e.g. 'U021200').")]
-    public string? FfDtc { get; init; }
+    // ===== OBDII DTCs / TCU DTCs / OEM DTCs =====
 
     [JsonPropertyName("BufECU_DTCs")]
-    [Description("Generic OBD-II DTCs read from the engine computer (ECU/PCM). Sending a list replaces the template's ECU DTCs; [] = none.")]
+    [Description("[OBDII DTCs (ECU → DtcsEcmRaw)] Generic OBD-II DTC list of the engine computer — use this for 'OBDII / MIL codes'. Modal default [{Code:'P0420', Type:'Stored'}]. [] = no ECU DTCs.")]
     public IReadOnlyList<PayloadDtcInput>? EcuDtcs { get; init; }
 
     [JsonPropertyName("BufTCU_DTCs")]
-    [Description("Generic OBD-II DTCs read from the transmission computer (TCU/TCM). Sending a list replaces the template's TCU DTCs; [] = none.")]
+    [Description("[TCU DTCs (→ DtcsTcmRaw)] Generic OBD-II DTC list of the transmission computer. Modal default []. ")]
     public IReadOnlyList<PayloadDtcInput>? TcuDtcs { get; init; }
 
     [JsonPropertyName("OEM_DTCs")]
-    [Description("Manufacturer-specific (enhanced) DTCs from OEM modules such as ABS, SRS, body. Sending a list replaces the template's OEM DTCs; [] = none.")]
+    [Description("[OEM DTCs] Manufacturer-specific (enhanced) DTCs of OEM modules (ABS, SRS, body…). Modal default []. Each uses OemMakeEnum unless it sets MakeEnum.")]
     public IReadOnlyList<PayloadOemDtcInput>? OemDtcs { get; init; }
 
-    // ----- Monitors / freeze frame -----
+    // ===== Advanced fields =====
 
-    [JsonPropertyName("ECU_Monitors")]
-    [Description("Engine computer readiness monitors. Sending a list replaces the template's ECU monitors; [] = none.")]
-    public IReadOnlyList<PayloadMonitorInput>? EcuMonitors { get; init; }
-
-    [JsonPropertyName("TCU_Monitors")]
-    [Description("Transmission computer readiness monitors. Same format as ECU_Monitors.")]
-    public IReadOnlyList<PayloadMonitorInput>? TcuMonitors { get; init; }
-
-    [JsonPropertyName("ECU_FreezeFrame")]
-    [Description("Engine freeze-frame data (sensor values captured when the FF_DTC was set). Sending a list replaces the template's; [] = none.")]
-    public IReadOnlyList<PayloadFreezeFrameInput>? EcuFreezeFrame { get; init; }
-
-    [JsonPropertyName("TCU_FreezeFrame")]
-    [Description("Transmission freeze-frame data. Same format as ECU_FreezeFrame.")]
-    public IReadOnlyList<PayloadFreezeFrameInput>? TcuFreezeFrame { get; init; }
-
-    // ----- Other segments -----
+    [JsonPropertyName("BatteryConditionStatus")]
+    [Description("[Advanced fields › Battery Condition Status] One of 'Battery status unknown', 'Battery Good', 'Battery Warning', 'Battery Bad', 'Battery Not Detect', 'Battery Low'. Modal default 'Battery status unknown'.")]
+    public string? BatteryConditionStatus { get; init; }
 
     [JsonPropertyName("OdometerValue")]
-    [Description("Odometer reading as a number, e.g. 42892 (web UI default). Unit in OdometerUnit.")]
+    [Description("[Advanced fields › Odometer] Reading as a number. Modal default 42892.")]
     public double? OdometerValue { get; init; }
 
     [JsonPropertyName("OdometerUnit")]
-    [Description("Odometer unit: 'miles' or 'km'.")]
+    [Description("[Advanced fields › Odometer unit] 'miles' or 'km'. Modal default 'miles'.")]
     public string? OdometerUnit { get; init; }
 
     [JsonPropertyName("BatteryVoltage")]
-    [Description("Battery voltage as text with the unit, e.g. '12.6 V' (web UI default '11.65 V').")]
-    public string? BatteryVoltage { get; init; }
-
-    [JsonPropertyName("BatteryConditionStatus")]
-    [Description("Battery condition, exactly one of: 'Battery status unknown', 'Battery Good', 'Battery Warning', 'Battery Bad', 'Battery Not Detect', 'Battery Low'.")]
-    public string? BatteryConditionStatus { get; init; }
+    [Description("[Advanced fields › Battery Voltage (V)] Volts as a number, e.g. 12.6 (sent as '12.6 V'). Modal default 11.65.")]
+    public double? BatteryVoltage { get; init; }
 
     [JsonPropertyName("RecordTime")]
-    [Description("Per-section record time values the generator writes into the payload. Rarely needed: leave out unless the user gives them.")]
+    [Description("[Advanced fields › Record Time (ms per segment)] Only the segments given are changed. Modal defaults: OBD2 7266, ABS 1404, TCM 1929, ODO 2381, ECM_PCM null, SIL 1668, ABS_LIGHT 1017, OFM_ITEMS 11514, TPMS 2346, TPMS_LIGHT 3307.")]
     public PayloadRecordTimeInput? RecordTime { get; init; }
 
+    // ===== Vehicle Profile =====
+
+    [JsonPropertyName("VinProfile")]
+    [Description("[Vehicle Profile] Decoded vehicle as generator ids (lookup_payload_options). Only the given ids change; the rest keep the modal default (2013 Nissan: Manufacturer 12, Year 33, Make 29, Model 4, Engine 48, Trim 65535, Transmission 0). When the user names another vehicle, set at least Manufacturer, Year, Make and Model.")]
+    public PayloadVinProfileInput? VinProfile { get; init; }
+
+    [JsonPropertyName("OemMakeEnum")]
+    [Description("[Vehicle Profile › _Make_Enum] OEM make id used by every OEM DTC (lookup kind 'oemMake', or 'manufacturer' → oemMakeId). Modal default 4 (BMW, the first OEM make). Set it to the vehicle's make when adding OEM DTCs.")]
+    public int? OemMakeEnum { get; init; }
+
+    // ===== Monitors / Freeze Frame / OFM =====
+
+    [JsonPropertyName("ECU_Monitors")]
+    [Description("[Monitors › ECU Monitors (→ MonitorStatusEcmRaw)] Readiness monitors of the engine computer. Modal default: only the MIL entry (from OBD2_MIL). The MIL entry is always kept in sync with OBD2_MIL.")]
+    public IReadOnlyList<PayloadMonitorInput>? EcuMonitors { get; init; }
+
+    [JsonPropertyName("TCU_Monitors")]
+    [Description("[Monitors › TCU Monitors (→ MonitorStatusTcmRaw)] Same as ECU Monitors for the transmission computer. Modal default: only the MIL entry.")]
+    public IReadOnlyList<PayloadMonitorInput>? TcuMonitors { get; init; }
+
+    [JsonPropertyName("ECU_FreezeFrame")]
+    [Description("[Freeze Frame › ECU Freeze Frame (→ FreezeFrameEcmRaw)] Sensor values captured with the freeze-frame DTC. Modal default: the FF DTC entry + 'Fuel Sys 1' = 'OL' + 'Fuel Sys 2' = 'OL'. The FF DTC entry is always kept in sync with FF_DTC.")]
+    public IReadOnlyList<PayloadFreezeFrameInput>? EcuFreezeFrame { get; init; }
+
+    [JsonPropertyName("TCU_FreezeFrame")]
+    [Description("[Freeze Frame › TCU Freeze Frame (→ FreezeFrameTcmRaw)] Modal default [].")]
+    public IReadOnlyList<PayloadFreezeFrameInput>? TcuFreezeFrame { get; init; }
+
     [JsonPropertyName("OFM")]
-    [Description("OEM feature/maintenance items (manufacturer-specific readings). Rarely needed: leave out unless the user gives them.")]
+    [Description("[OFM Items] OEM feature / maintenance readings. Modal default: no items.")]
     public PayloadOfmInput? Ofm { get; init; }
 
     [JsonPropertyName("BasePayload")]
-    [Description("An existing payload (base64) to start from instead of the generator template; the other fields then modify it. Only when the user provides one.")]
+    [Description("[Import › Base64 Payload] An existing payload to start from instead of the generator template (the form values are applied on top). Modal default none. Only when the user provides one.")]
     public string? BasePayload { get; init; }
 }
 
@@ -120,40 +127,40 @@ public sealed class PayloadRequestInput
 public sealed class PayloadDtcInput
 {
     [JsonPropertyName("Code")]
-    [Description("SAE DTC: P/C/B/U + 0–3 + 3 hex digits, e.g. 'P0300' (3-byte SAE: 2 more hex digits, e.g. 'U021200').")]
+    [Description("SAE DTC: P/C/B/U + 0–3 + 3 hex digits, e.g. 'P0300' (3-byte SAE adds 2 hex, e.g. 'U021200').")]
     public required string Code { get; init; }
 
     [JsonPropertyName("Type")]
-    [Description("DTC status, one of: 'Stored', 'Pending', 'Permanent', 'Current', 'History', 'Past', 'Active', 'MIL', 'FSC', 'Memory'. Default choice 'Stored'.")]
-    public required string Type { get; init; }
+    [Description("Status: 'Stored' (modal default), 'Pending', 'Permanent', 'Current', 'History', 'Past', 'Active', 'MIL', 'FSC', 'Memory'.")]
+    public string Type { get; init; } = "Stored";
 }
 
 [Description("A manufacturer-specific (OEM) DTC.")]
 public sealed class PayloadOemDtcInput
 {
     [JsonPropertyName("MakeEnum")]
-    [Description("OEM make id (lookup_payload_options kind 'oemMake'; or the oemMakeId of the vehicle's manufacturer from kind 'manufacturer').")]
-    public required int MakeEnum { get; init; }
+    [Description("OEM make id; leave out to use OemMakeEnum (_Make_Enum).")]
+    public int? MakeEnum { get; init; }
 
     [JsonPropertyName("System")]
-    [Description("OEM system id for this make (lookup_payload_options kind 'oemSystem' with makeId = MakeEnum).")]
+    [Description("[System] OEM system id of the make (lookup kind 'oemSystem', makeId = the OEM make).")]
     public required int System { get; init; }
 
     [JsonPropertyName("SubSystem")]
-    [Description("OEM sub-system id for this make (lookup_payload_options kind 'oemSubsystem' with makeId = MakeEnum); 65535 = not set.")]
+    [Description("[SubSystem] OEM sub-system id of the make (lookup kind 'oemSubsystem'); 65535 = not set (default).")]
     public int SubSystem { get; init; } = 65535;
 
-    [JsonPropertyName("Code")]
-    [Description("DTC code: SAE form like 'C0035' or the manufacturer's own code text; special values 'No code' and 'Available'.")]
-    public required string Code { get; init; }
-
     [JsonPropertyName("Group")]
-    [Description("Innova module group byte: 0 All, 1 OBDII, 2 ABS, 4 SRS, 8 TCM, 16 PCM, 32 OBDI, 64 TPMS, 128 ADAS, 255 All. Web UI default 2 (ABS).")]
+    [Description("[Group] Innova module group: 0 All, 1 OBDII, 2 ABS (modal default), 4 SRS, 8 TCM, 16 PCM, 32 OBDI, 64 TPMS, 128 ADAS, 255 All.")]
     public int Group { get; init; } = 2;
+
+    [JsonPropertyName("Code")]
+    [Description("[Code] SAE form like 'C0035', the manufacturer's own code, or 'No code' / 'Available'.")]
+    public required string Code { get; init; }
 
     [JsonPropertyName("Types")]
     [Description(
-        "Status names (one or more); they decide the repair status. Recommend Repair: 'Confirmed', 'Current', 'Active', 'Permanent', 'MIL', 'Test Failed', 'Present', 'Static', '1 Trip'. "
+        "[Types] Status names (decide RepairStatus). Recommend Repair: 'Confirmed', 'Current', 'Active', 'Permanent', 'MIL', 'Test Failed', 'Present', 'Static', '1 Trip'. "
         + "Warning: 'Pending', 'Intermittent', 'Unconfirmed', 'Temporary', 'Not Confirmed', 'FSC'. History: 'History', 'Stored', 'Past', 'Not Active', 'Not Present', 'Historic'."
     )]
     public required IReadOnlyList<string> Types { get; init; }
@@ -171,79 +178,46 @@ public sealed class PayloadMonitorInput
     public required string Name { get; init; }
 
     [JsonPropertyName("Key")]
-    [Description("State: 0 = OFF (for the MIL entry), 1 = ON (for the MIL entry), 2 = Not Supported, 3 = Not Complete, 4 = Complete / Ready.")]
-    public required int Key { get; init; }
+    [Description("State: 0 OFF (MIL), 1 ON (MIL), 2 Not Supported, 3 Not Complete, 4 Complete / Ready (modal default for a new monitor).")]
+    public int Key { get; init; } = 4;
 }
 
 [Description("A freeze-frame item and its value(s).")]
 public sealed class PayloadFreezeFrameInput
 {
     [JsonPropertyName("Name")]
-    [Description("Freeze-frame item name exactly as listed by lookup_payload_options kind 'freezeFrameItem', e.g. 'Fuel Sys 1'.")]
+    [Description("Item name exactly as in lookup_payload_options kind 'freezeFrameItem', e.g. 'Eng RPM', 'Fuel Sys 1'.")]
     public required string Name { get; init; }
 
     [JsonPropertyName("Unit")]
-    [Description("Unit of that item from the same lookup (may be empty).")]
+    [Description("Unit from the same lookup (may be empty).")]
     public string Unit { get; init; } = string.Empty;
 
     [JsonPropertyName("Values")]
-    [Description("Value(s) as text, e.g. ['2500'] for RPM. A DTC item takes an SAE code like ['P0420'].")]
+    [Description("Value(s) as text, e.g. ['2500'].")]
     public required IReadOnlyList<string> Values { get; init; }
 
     [JsonPropertyName("Pid")]
-    [Description("OBD PID of the item from the lookup. Optional.")]
+    [Description("OBD PID from the lookup. Optional.")]
     public int? Pid { get; init; }
 }
 
-[Description("Decoded vehicle identity, as generator ids (look each up with lookup_payload_options).")]
+[Description("Vehicle Profile ids (look each up with lookup_payload_options); fields left out keep the modal default.")]
 public sealed class PayloadVinProfileInput
 {
-    [JsonPropertyName("Vin")]
-    [Description("VIN; filled from the top-level Vin when left out.")]
-    public string? Vin { get; init; }
-
-    [JsonPropertyName("Manufacturer")]
-    [Description("Manufacturer id (kind 'manufacturer').")]
-    public int? Manufacturer { get; init; }
-
-    [JsonPropertyName("Year")]
-    [Description("Model year id (kind 'year'; the id, NOT the year number — e.g. search '2015').")]
-    public int? Year { get; init; }
-
-    [JsonPropertyName("Make")]
-    [Description("Make id (kind 'make').")]
-    public int? Make { get; init; }
-
-    [JsonPropertyName("Model")]
-    [Description("Model id (kind 'model').")]
-    public int? Model { get; init; }
-
-    [JsonPropertyName("Trim")]
-    [Description("Trim id (kind 'trim'); 65535 = not set.")]
-    public int? Trim { get; init; }
-
-    [JsonPropertyName("BodyCode")]
-    [Description("Body code id; 65535 = not set.")]
-    public int? BodyCode { get; init; }
-
-    [JsonPropertyName("Engine")]
-    [Description("Engine id (kind 'engine').")]
-    public int? Engine { get; init; }
-
-    [JsonPropertyName("Transmission")]
-    [Description("Transmission id (kind 'transmission'): 0 = Not Set, 1 = Automatic, 2 = Manual.")]
-    public int? Transmission { get; init; }
-
-    [JsonPropertyName("MakeGroup")]
-    [Description("Make group id; 0 when unknown.")]
-    public int? MakeGroup { get; init; }
-
-    [JsonPropertyName("VehID")]
-    [Description("Vehicle id; 0 when unknown.")]
-    public int? VehId { get; init; }
+    [JsonPropertyName("Manufacturer")] [Description("[Manufacturer] id (kind 'manufacturer'). Modal default 12 (Nissan).")] public int? Manufacturer { get; init; }
+    [JsonPropertyName("Year")] [Description("[Year] id, NOT the year number (kind 'year', search '2015'). Modal default 33 (2013).")] public int? Year { get; init; }
+    [JsonPropertyName("Make")] [Description("[Make] id (kind 'make'). Modal default 29 (Nissan).")] public int? Make { get; init; }
+    [JsonPropertyName("Model")] [Description("[Model] id (kind 'model'). Modal default 4.")] public int? Model { get; init; }
+    [JsonPropertyName("Engine")] [Description("[Engine] id (kind 'engine'). Modal default 48.")] public int? Engine { get; init; }
+    [JsonPropertyName("Trim")] [Description("[Trim] id (kind 'trim'); 65535 = not set (modal default).")] public int? Trim { get; init; }
+    [JsonPropertyName("Transmission")] [Description("[Transmission] 0 Not Set (modal default), 1 Automatic, 2 Manual.")] public int? Transmission { get; init; }
+    [JsonPropertyName("BodyCode")] [Description("Body code; 65535 = not set (modal default).")] public int? BodyCode { get; init; }
+    [JsonPropertyName("MakeGroup")] [Description("Make group; 0 (modal default).")] public int? MakeGroup { get; init; }
+    [JsonPropertyName("VehID")] [Description("Vehicle id; 0 (modal default).")] public int? VehId { get; init; }
 }
 
-[Description("Record time per payload section (numbers as the generator expects them).")]
+[Description("Record time in ms per segment; only the given segments change.")]
 public sealed class PayloadRecordTimeInput
 {
     [JsonPropertyName("OBD2")] public int? Obd2 { get; init; }

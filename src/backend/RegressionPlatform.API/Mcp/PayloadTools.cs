@@ -1,7 +1,5 @@
 using System.ComponentModel;
 using System.Text.Json;
-using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
 using MediatR;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Server;
@@ -20,29 +18,41 @@ namespace RegressionPlatform.API.Mcp;
 [McpServerToolType]
 public sealed class PayloadTools
 {
-    /// <summary>Fields left null are omitted, so the generator keeps its own defaults for them.</summary>
-    private static readonly JsonSerializerOptions RequestJson = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+    [McpServerTool(Name = "get_payload_defaults", ReadOnly = true)]
+    [Description(
+        "Returns the web Payload Generator form: its sections, field labels, the request field each maps to, the modal DEFAULT value "
+        + "and allowed values. Call it to know what a payload contains when the user does not change a field, and to suggest "
+        + "defaults to the user (e.g. 'LED Status defaults to Red, keep it?'). Defaults apply to every field generate_payload is not given."
+    )]
+    public static IReadOnlyList<PayloadFormSection> GetPayloadDefaults() => PayloadModalForm.Sections;
 
     [McpServerTool(Name = "generate_payload", ReadOnly = true)]
     [Description(
-        "Generates a raw vehicle payload with the Payload V6 Generator from the user's requirements and returns a LINK to it, "
-        + "not the payload itself. Give the link to the user: the web page shows the payload with a Copy button and can generate "
-        + "another one. The link works for 5 minutes. "
-        + "Fill ONLY the request fields the user asked for (each field's description says what it means and which values are valid); "
-        + "leave the rest out so the generator keeps its defaults. For ids (VinProfile, OEM_DTCs make/system/sub-system, freeze-frame "
-        + "item names) call lookup_payload_options first — never guess an id. Ask the user when a requirement is ambiguous. "
-        + "Returns link, expiresAtUtc, totalLength, sha256, the request sent and the generator's warnings (report any warnings to the user)."
+        "Generates a raw vehicle payload exactly like the web Payload Generator modal and returns a LINK to it, not the payload itself. "
+        + "Give the link to the user: the page shows the payload with a Copy button and can generate another one. The link works for 5 minutes. "
+        + "The input mirrors the modal (each field says [Section › Label], meaning, valid values and the modal default). "
+        + "Set ONLY what the user asked for — every field left out keeps the MODAL DEFAULT (get_payload_defaults lists them; the default "
+        + "vehicle is a 2013 Nissan, default OBDII DTC P0420, LED Red). Never invent values the user did not ask for (e.g. a year or model). "
+        + "Mapping: 'OBDII / MIL codes' → BufECU_DTCs (not FF_DTC); 'freeze-frame DTC' → FF_DTC; manufacturer-specific codes → OEM_DTCs "
+        + "with OemMakeEnum. A requirement given as a pattern (e.g. 'codes starting with P1') is not a code: ask the user for the exact code(s) "
+        + "or propose concrete ones and say so. Ids (Vehicle Profile, OEM make/system/sub-system, freeze-frame item names) come from "
+        + "lookup_payload_options — never guess an id. The modal's sync rules are applied: OBD2_MIL ↔ the MIL entry of ECU/TCU Monitors, "
+        + "FF_DTC ↔ the ECU Freeze Frame DTC entry, VIN → Vehicle Profile. "
+        + "Returns link, expiresAtUtc, totalLength, sha256, the full request sent, defaultsUsed (fields left at the modal default — tell the "
+        + "user which defaults were used), notes (consistency warnings) and the generator's warnings."
     )]
     public static async Task<object> GeneratePayload(
         ISender sender,
         IOptions<McpOptions> options,
-        [Description("The payload requirements. Only the fields the user asked for.")] PayloadRequestInput request,
+        [Description("The Payload Generator form. Only the fields the user asked for; the rest keep the modal defaults.")] PayloadRequestInput request,
         CancellationToken cancellationToken = default
     )
     {
-        var body = ToGeneratorRequest(request);
+        var (body, defaultsUsed, notes) = PayloadModalForm.Build(request);
 
-        var ticket = McpToolSupport.Unwrap(await sender.Send(new GeneratePayloadQuery(body), cancellationToken));
+        var ticket = McpToolSupport.Unwrap(
+            await sender.Send(new GeneratePayloadQuery(JsonSerializer.SerializeToElement(body)), cancellationToken)
+        );
         var link = $"{options.Value.WebBaseUrl.TrimEnd('/')}/payloads/{ticket.Token}";
         return new
         {
@@ -50,8 +60,10 @@ public sealed class PayloadTools
             ticket.ExpiresAtUtc,
             ticket.TotalLength,
             ticket.Sha256,
-            ticket.Request,
+            defaultsUsed,
+            notes,
             ticket.Warnings,
+            ticket.Request,
         };
     }
 
@@ -77,18 +89,4 @@ public sealed class PayloadTools
         McpToolSupport.Unwrap(
             await sender.Send(new LookupPayloadOptionsQuery(kind, search, makeId, pageNumber, pageSize), cancellationToken)
         );
-
-    /// <summary>
-    /// The generator request JSON: null fields omitted; like the web UI, the VIN is mirrored into
-    /// VinProfile.Vin when a profile is given without one.
-    /// </summary>
-    private static JsonElement ToGeneratorRequest(PayloadRequestInput request)
-    {
-        var node = JsonSerializer.SerializeToNode(request, RequestJson)!.AsObject();
-        if (request.Vin is not null && node["VinProfile"] is JsonObject profile && profile["Vin"] is null)
-        {
-            profile["Vin"] = request.Vin;
-        }
-        return JsonSerializer.SerializeToElement(node);
-    }
 }
