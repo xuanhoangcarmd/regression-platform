@@ -60,7 +60,8 @@ if (mcpOptions.Enabled)
         .WithTools<RunTools>()
         .WithTools<CompareTools>()
         .WithTools<CompareReviewTools>()
-        .WithTools<RequestTools>();
+        .WithTools<RequestTools>()
+        .WithTools<PayloadTools>();
 }
 
 var app = builder.Build();
