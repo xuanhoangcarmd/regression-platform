@@ -58,6 +58,40 @@ public sealed class ApiRequestRepository(IDbConnectionFactory connectionFactory)
         return new PagedResult<ApiRequestListItemResponse>(items, parameters.PageNumber, parameters.PageSize, totalCount);
     }
 
+    public async Task<PagedResult<RequestInputRow>> GetInputsPagedAsync(
+        RequestInputListParameters parameters,
+        CancellationToken cancellationToken
+    )
+    {
+        var queryParams = new
+        {
+            parameters.DatasetId,
+            parameters.ApiId,
+            FilterApis = parameters.ApiIds is { Count: > 0 },
+            ApiIds = parameters.ApiIds ?? [],
+            parameters.RequestId,
+            Search = SqlSearch.Contains(parameters.Search),
+            parameters.IncludeInactive,
+            parameters.RunId,
+            parameters.OnlyExecuted,
+            Offset = (parameters.PageNumber - 1) * parameters.PageSize,
+            parameters.PageSize,
+        };
+
+        using var connection = connectionFactory.CreateConnection();
+        using var multi = await connection.QueryMultipleAsync(
+            new CommandDefinition(
+                ApiRequestSql.InputsCount + "\n" + ApiRequestSql.InputsPaged,
+                queryParams,
+                cancellationToken: cancellationToken
+            )
+        );
+
+        var totalCount = await multi.ReadFirstAsync<int>();
+        var items = (await multi.ReadAsync<RequestInputRow>()).ToList();
+        return new PagedResult<RequestInputRow>(items, parameters.PageNumber, parameters.PageSize, totalCount);
+    }
+
     public async Task<ApiRequestDetailResponse?> GetByIdAsync(long id, CancellationToken cancellationToken)
     {
         using var connection = connectionFactory.CreateConnection();
