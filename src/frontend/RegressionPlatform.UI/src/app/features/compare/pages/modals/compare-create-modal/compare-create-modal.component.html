@@ -11,11 +11,35 @@
   <form [formGroup]="form" class="flex flex-col gap-4">
     <p class="-mt-1 text-body-sm text-secondary">Select two runs to compare their results.</p>
 
+    <!-- Filters: narrow both run pickers -->
+    <div [formGroup]="filters" class="flex flex-col gap-2 rounded-lg bg-surface-container-low p-3">
+      <div class="flex items-center justify-between">
+        <span class="text-body-sm font-semibold text-on-surface">Find runs</span>
+        <span class="flex items-center gap-3 text-label-xs font-label-xs text-secondary">
+          {{ filteredCount() | number }} completed run(s)
+          @if (hasActiveFilter()) {
+            <button type="button" class="text-primary hover:underline" (click)="resetFilters()">Reset filters</button>
+          }
+        </span>
+      </div>
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <app-select formControlName="sprint" [options]="sprintFilterOptions()" [fullWidth]="true" />
+        <app-select formControlName="environment" [options]="environmentFilterOptions()" [fullWidth]="true" />
+        <app-select formControlName="datasetId" [options]="datasetFilterOptions()" [fullWidth]="true" />
+      </div>
+    </div>
+
     <!-- Run A -> Run B -->
     <div class="flex flex-col gap-4 sm:flex-row sm:items-start">
       <div class="min-w-0 flex-1">
         <span class="mb-1.5 block text-body-sm font-medium text-on-surface">Run A (baseline)</span>
-        <app-select formControlName="runAId" [options]="runOptions()" [fullWidth]="true" />
+        <app-combobox
+          formControlName="runAId"
+          [options]="runOptions()"
+          placeholder="-- Select Run --"
+          searchPlaceholder="Search by id, name, sprint, dataset…"
+          emptyText="No completed run matches."
+        />
         @if (selectedRun(form.controls.runAId.value); as run) {
           <div class="mt-1.5 flex flex-col gap-0.5 text-label-xs font-label-xs text-secondary">
             <span>Created: {{ run.createdDate | date: 'dd/MM/yyyy HH:mm' }}</span>
@@ -28,7 +52,13 @@
 
       <div class="min-w-0 flex-1">
         <span class="mb-1.5 block text-body-sm font-medium text-on-surface">Run B (target)</span>
-        <app-select formControlName="runBId" [options]="runOptions()" [fullWidth]="true" />
+        <app-combobox
+          formControlName="runBId"
+          [options]="runOptions()"
+          placeholder="-- Select Run --"
+          searchPlaceholder="Search by id, name, sprint, dataset…"
+          emptyText="No completed run matches."
+        />
         @if (selectedRun(form.controls.runBId.value); as run) {
           <div class="mt-1.5 flex flex-col gap-0.5 text-label-xs font-label-xs text-secondary">
             <span>Created: {{ run.createdDate | date: 'dd/MM/yyyy HH:mm' }}</span>
