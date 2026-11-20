@@ -1,4 +1,5 @@
 using MediatR;
+using RegressionPlatform.Application.Features.ProjectConfiguration;
 using RegressionPlatform.Application.Features.Projects;
 using RegressionPlatform.Shared.Results;
 
@@ -7,6 +8,7 @@ namespace RegressionPlatform.Application.Features.Runs.Commands.ResumeRun;
 public sealed class ResumeRunCommandHandler(
     IRunRepository runRepository,
     IProjectRepository projectRepository,
+    IProjectConfigurationRepository configurationRepository,
     IRunExecutionQueue executionQueue
 ) : IRequestHandler<ResumeRunCommand, Result>
 {
@@ -31,6 +33,12 @@ public sealed class ResumeRunCommandHandler(
                 "Run.HasCompare",
                 "This run is used in one or more comparisons and cannot be continued. Delete those comparisons first, or create a new run."
             ));
+        }
+
+        // Fail fast instead of queuing a run the worker would only mark Failed.
+        if (await RunRules.CheckEnvironmentConfiguredAsync(configurationRepository, projectId.Value, run.Environment, cancellationToken) is { } envError)
+        {
+            return Result.Conflict(envError);
         }
 
         // Atomically Failed/Cancelled → Queued (responses kept). False = any other status.
