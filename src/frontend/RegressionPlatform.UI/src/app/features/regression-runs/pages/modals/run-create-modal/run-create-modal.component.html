@@ -44,11 +44,15 @@
       </div>
       <div class="flex flex-col gap-1.5">
         <span class="text-body-sm font-medium text-on-surface">Sprint <span class="text-error">*</span></span>
-        <app-input
-          formControlName="sprint"
-          placeholder="e.g. SP-04"
-          [error]="controlErrorMessage(form.controls.sprint, 'Sprint')"
-        />
+        <div class="flex items-start gap-2">
+          <span class="shrink-0 pt-2 text-body-sm font-medium text-secondary">Sprint</span>
+          <app-input
+            class="min-w-0 flex-1"
+            formControlName="sprint"
+            placeholder="e.g. 4, hotfix-1"
+            [error]="controlErrorMessage(form.controls.sprint, 'Sprint')"
+          />
+        </div>
       </div>
     </div>
 
@@ -69,9 +73,7 @@
           type="number"
           placeholder="Leave empty = run all"
           [error]="controlErrorMessage(form.controls.requestLimit, 'Limit')"
-        />
-        <p class="text-body-sm text-secondary">Each API runs at most this many requests. Leave empty to run all.</p>
-      </div>
+        />      </div>
     </div>
 
     <!-- Language override -->
@@ -81,12 +83,7 @@
         formControlName="language"
         placeholder="e.g. en, es, fr — leave empty to use the configuration"
         [error]="controlErrorMessage(form.controls.language, 'Language')"
-      />
-      <p class="text-body-sm text-secondary">
-        Overrides the value of the header marked as <span class="font-medium">Language</span> in the environment
-        configuration. Leave empty to use the configured value.
-      </p>
-    </div>
+      />    </div>
 
     <!-- Description -->
     <div class="flex flex-col gap-1.5">

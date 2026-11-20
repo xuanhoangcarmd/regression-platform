@@ -12,7 +12,7 @@ public sealed class RerunRunCommandValidator : AbstractValidator<RerunRunCommand
         {
             RuleFor(x => x.Settings!.DatasetId).GreaterThan(0).WithName("DatasetId");
             RuleFor(x => x.Settings!.Title).NotEmpty().MaximumLength(300).WithName("Title");
-            RuleFor(x => x.Settings!.Sprint).NotEmpty().MaximumLength(100).WithName("Sprint");
+            RuleFor(x => x.Settings!.Sprint).NotEmpty().MaximumLength(RunRules.SprintInputMaxLength).WithName("Sprint");
             RuleFor(x => x.Settings!.Language).MaximumLength(50).WithName("Language");
             RuleFor(x => x.Settings!.Environment).Must(RunRules.IsEnvironment).WithMessage(RunRules.EnvironmentMessage).WithName("Environment");
             RuleFor(x => x.Settings!.RunType).Must(RunRules.IsRunType).WithMessage(RunRules.RunTypeMessage).WithName("RunType");

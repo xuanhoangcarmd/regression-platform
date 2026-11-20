@@ -27,7 +27,7 @@ public sealed class RunTools
     private const int MaxListLimit = 200;
 
     [McpServerTool(Name = "list_sprints", ReadOnly = true)]
-    [Description("Lists the sprints that have runs in a project (newest activity first), with run counts per status and the latest run. Use it to answer questions about a sprint or to pick the sprint for a new run.")]
+    [Description("Lists the sprints that have runs in a project (newest activity first), with run counts per status and the latest run. Stored sprints look like 'Sprint 4'; when creating a run pass only the part after 'Sprint ' (e.g. '4').")]
     public static async Task<object> ListSprints(
         ISender sender,
         [Description("Project code, e.g. 'AAP'.")] string projectCode,
@@ -53,7 +53,7 @@ public sealed class RunTools
     public static async Task<object> ListRuns(
         ISender sender,
         [Description("Project code, e.g. 'AAP'.")] string projectCode,
-        [Description("Only runs of this sprint (case-insensitive exact match, e.g. 'SP-03'). Optional.")] string? sprint = null,
+        [Description("Only runs of this sprint (case-insensitive exact match on the stored value, e.g. 'Sprint 4'). Optional.")] string? sprint = null,
         [Description("Only runs with this status. Optional.")] string? status = null,
         [Description("Case-insensitive filter on the run title. Optional.")] string? search = null,
         [Description("Max runs to return (default 20, max 200).")] int limit = 20,
@@ -115,7 +115,7 @@ public sealed class RunTools
         [Description("Project code, e.g. 'AAP'.")] string projectCode,
         [Description("Dataset id to execute (from list_datasets; must be active).")] int datasetId,
         [Description("Run name, e.g. '[SP-04] TSB Count - en - dev'.")] string title,
-        [Description("Sprint the run belongs to (required, max 100 chars), e.g. 'SP-04'. Reuse the exact spelling from list_sprints when the sprint already exists; ask the user for a new one.")] string sprint,
+        [Description("Sprint (required, max 90 chars): ONLY the part after 'Sprint', e.g. '4', '12' or 'hotfix-1'. The system prepends 'Sprint ' itself (stored as 'Sprint 4'). To reuse a sprint from list_sprints, drop its 'Sprint ' prefix. Ask the user when unsure.")] string sprint,
         [Description("Environment (required): DEV, STG or PROD. The project must have a Base URL configured for it before the run can start.")] string environment,
         [Description("Run type: Sprint, Hotfix, Smoke or Regression (default Sprint).")] string runType = "Sprint",
         [Description("Optional description.")] string? description = null,
@@ -173,7 +173,7 @@ public sealed class RunTools
         [Description("Run id.")] long runId,
         [Description("New dataset id. Optional. When the run targets specific APIs, also pass apiIds from the new dataset (or [] for all).")] int? datasetId = null,
         [Description("New run name. Optional.")] string? title = null,
-        [Description("New sprint. Optional.")] string? sprint = null,
+        [Description("New sprint: only the part after 'Sprint' (e.g. '5'); the system prepends 'Sprint '. Optional.")] string? sprint = null,
         [Description("New environment (DEV/STG/PROD). Optional.")] string? environment = null,
         [Description("New run type (Sprint/Hotfix/Smoke/Regression). Optional.")] string? runType = null,
         [Description("New description; empty string = clear it. Optional.")] string? description = null,
@@ -269,7 +269,7 @@ public sealed class RunTools
         [Description("Run id.")] long runId,
         [Description("New dataset id. Optional.")] int? datasetId = null,
         [Description("New run name. Optional.")] string? title = null,
-        [Description("New sprint. Optional (required if the run has none yet).")] string? sprint = null,
+        [Description("New sprint: only the part after 'Sprint' (e.g. '5'); the system prepends 'Sprint '. Optional (required if the run has none yet).")] string? sprint = null,
         [Description("New environment (DEV/STG/PROD). Optional.")] string? environment = null,
         [Description("New run type (Sprint/Hotfix/Smoke/Regression). Optional.")] string? runType = null,
         [Description("New description. Optional.")] string? description = null,
