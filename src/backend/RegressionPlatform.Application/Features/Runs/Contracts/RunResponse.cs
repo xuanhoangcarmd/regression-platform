@@ -27,7 +27,9 @@ public sealed record RunResponse(
     int? DatasetId,
     string? DatasetName,
     // Language override for the configuration's language header; null = the configured value is used.
-    string? Language
+    string? Language,
+    /// <summary>Language in the run's environment configuration (header marked as language); used when Language is null.</summary>
+    string? ConfiguredLanguage
 )
 {
     /// <summary>

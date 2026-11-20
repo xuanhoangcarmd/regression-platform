@@ -62,8 +62,14 @@
           @if (asRun(row).language) {
             <span
               class="shrink-0 rounded bg-primary-container px-1.5 py-0.5 text-label-xs font-label-xs text-on-primary-container"
-              title="Language override"
+              title="Language (run override)"
               >{{ asRun(row).language }}</span
+            >
+          } @else if (asRun(row).configuredLanguage) {
+            <span
+              class="shrink-0 rounded border border-outline-variant px-1.5 py-0.5 text-label-xs font-label-xs text-secondary"
+              [title]="'Language (from ' + asRun(row).environment + ' configuration)'"
+              >{{ asRun(row).configuredLanguage }}</span
             >
           }
           {{ asRun(row).title }}
