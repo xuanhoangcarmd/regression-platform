@@ -7,11 +7,13 @@ using RegressionPlatform.Application.Features.Runs.Commands.RerunRun;
 using RegressionPlatform.Application.Features.Runs.Commands.ResumeRun;
 using RegressionPlatform.Application.Features.Runs.Commands.StartRun;
 using RegressionPlatform.Application.Features.Runs.Commands.StopRun;
+using RegressionPlatform.Application.Features.Runs.Commands.UpdateRun;
 using RegressionPlatform.Application.Features.Runs.Queries.GetRunById;
 using RegressionPlatform.Application.Features.Runs.Queries.GetRunForEdit;
 using RegressionPlatform.Application.Features.Runs.Queries.GetRunResponses;
 using RegressionPlatform.Application.Features.Runs.Queries.GetRuns;
 using RegressionPlatform.Application.Features.Runs.Queries.GetRunsProgress;
+using RegressionPlatform.Application.Features.Runs;
 
 namespace RegressionPlatform.API.Mcp;
 
@@ -101,15 +103,20 @@ public sealed class RunTools
     }
 
     [McpServerTool(Name = "create_run", Destructive = false)]
-    [Description("Creates a run for a dataset and (by default) starts it right away. Returns the new run. Follow it with get_run.")]
+    [Description(
+        "Creates a Pending run for a dataset (same rules as the web UI's Create Run form). "
+        + "Before calling: pick the dataset with list_datasets, the API ids with list_dataset_apis, and the sprint with list_sprints. "
+        + "Never invent a sprint, title or environment the user did not give or confirm; ask the user when it is not clear. "
+        + "The run is left Pending unless start = true; start it only when the user asked to run it."
+    )]
     public static async Task<object> CreateRun(
         ISender sender,
         IOptions<McpOptions> options,
         [Description("Project code, e.g. 'AAP'.")] string projectCode,
         [Description("Dataset id to execute (from list_datasets; must be active).")] int datasetId,
         [Description("Run name, e.g. '[SP-04] TSB Count - en - dev'.")] string title,
-        [Description("Sprint the run belongs to (required), e.g. 'SP-04'. Reuse the exact spelling from list_sprints when the sprint already exists.")] string sprint,
-        [Description("Environment: DEV, STG or PROD (default DEV).")] string environment = "DEV",
+        [Description("Sprint the run belongs to (required, max 100 chars), e.g. 'SP-04'. Reuse the exact spelling from list_sprints when the sprint already exists; ask the user for a new one.")] string sprint,
+        [Description("Environment (required): DEV, STG or PROD. The project must have a Base URL configured for it before the run can start.")] string environment,
         [Description("Run type: Sprint, Hotfix, Smoke or Regression (default Sprint).")] string runType = "Sprint",
         [Description("Optional description.")] string? description = null,
         [Description("Max requests per API; omit to run all requests.")] int? requestLimitPerApi = null,
@@ -117,7 +124,7 @@ public sealed class RunTools
         [Description("APIs executed concurrently (default 1 = sequential).")] int maxParallelApis = 1,
         [Description("Requests per API executed concurrently (default 1). maxParallelApis × this must be <= 100.")] int maxParallelRequestsPerApi = 1,
         [Description("Language override (e.g. 'en', 'es') sent in the configuration header marked as language; omit to use the configured value.")] string? language = null,
-        [Description("Start the run immediately (default true). False = leave it Pending.")] bool start = true,
+        [Description("Start the run right after creating it (default false = leave it Pending, like the web UI).")] bool start = false,
         CancellationToken cancellationToken = default
     )
     {
@@ -130,8 +137,8 @@ public sealed class RunTools
                     title,
                     sprint,
                     description,
-                    environment.ToUpperInvariant(),
-                    runType,
+                    NormalizeEnvironment(environment),
+                    NormalizeRunType(runType),
                     requestLimitPerApi,
                     apiIds ?? [],
                     maxParallelApis,
@@ -142,11 +149,70 @@ public sealed class RunTools
             )
         );
 
-        if (start)
+        if (!start)
         {
-            McpToolSupport.Ensure(await sender.Send(new StartRunCommand(projectCode, created.Id), cancellationToken));
+            return new { run = created, started = false, startError = (string?)null };
         }
-        return new { run = created, started = start };
+
+        // The run exists even if starting fails (e.g. environment not configured): report both.
+        var startResult = await sender.Send(new StartRunCommand(projectCode, created.Id), cancellationToken);
+        return startResult.IsSuccess
+            ? new { run = created, started = true, startError = (string?)null }
+            : new { run = created, started = false, startError = (string?)string.Join("; ", startResult.Errors.Select(error => error.Message)) };
+    }
+
+    [McpServerTool(Name = "update_run", Destructive = false)]
+    [Description(
+        "Edits a Pending run (same rules as the web UI's Edit Run form; only Pending runs can be edited). "
+        + "Settings you pass replace the current ones; omitted settings are kept."
+    )]
+    public static async Task<object> UpdateRun(
+        ISender sender,
+        IOptions<McpOptions> options,
+        [Description("Project code, e.g. 'AAP'.")] string projectCode,
+        [Description("Run id.")] long runId,
+        [Description("New dataset id. Optional. When the run targets specific APIs, also pass apiIds from the new dataset (or [] for all).")] int? datasetId = null,
+        [Description("New run name. Optional.")] string? title = null,
+        [Description("New sprint. Optional.")] string? sprint = null,
+        [Description("New environment (DEV/STG/PROD). Optional.")] string? environment = null,
+        [Description("New run type (Sprint/Hotfix/Smoke/Regression). Optional.")] string? runType = null,
+        [Description("New description; empty string = clear it. Optional.")] string? description = null,
+        [Description("New max requests per API; 0 = remove the limit. Optional.")] int? requestLimitPerApi = null,
+        [Description("New API ids; empty array = all APIs. Optional.")] int[]? apiIds = null,
+        [Description("New APIs-in-parallel. Optional.")] int? maxParallelApis = null,
+        [Description("New requests-per-API-in-parallel. Optional.")] int? maxParallelRequestsPerApi = null,
+        [Description("New language override; empty string = clear it (use the configured value). Optional.")] string? language = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        McpToolSupport.RequireWrite(options);
+        var current = McpToolSupport.Unwrap(await sender.Send(new GetRunForEditQuery(projectCode, runId), cancellationToken));
+        var newDatasetId = datasetId ?? current.DatasetId;
+        if (newDatasetId != current.DatasetId && apiIds is null && current.ApiIds.Count > 0)
+        {
+            throw new ModelContextProtocol.McpException("The run targets specific APIs of its current dataset; pass apiIds for the new dataset (or [] for all).");
+        }
+
+        return McpToolSupport.Unwrap(
+            await sender.Send(
+                new UpdateRunCommand(
+                    projectCode,
+                    runId,
+                    newDatasetId,
+                    title ?? current.Title,
+                    sprint ?? current.Sprint ?? string.Empty,
+                    description ?? current.Description,
+                    NormalizeEnvironment(environment ?? current.Environment),
+                    NormalizeRunType(runType ?? current.RunType),
+                    requestLimitPerApi is null ? current.RequestLimitPerApi : requestLimitPerApi > 0 ? requestLimitPerApi : null,
+                    apiIds ?? current.ApiIds,
+                    maxParallelApis ?? current.MaxParallelApis,
+                    maxParallelRequestsPerApi ?? current.MaxParallelRequestsPerApi,
+                    language ?? current.Language
+                ),
+                cancellationToken
+            )
+        );
     }
 
     [McpServerTool(Name = "start_run", Destructive = false)]
@@ -205,7 +271,7 @@ public sealed class RunTools
         [Description("New run name. Optional.")] string? title = null,
         [Description("New sprint. Optional (required if the run has none yet).")] string? sprint = null,
         [Description("New environment (DEV/STG/PROD). Optional.")] string? environment = null,
-        [Description("New run type. Optional.")] string? runType = null,
+        [Description("New run type (Sprint/Hotfix/Smoke/Regression). Optional.")] string? runType = null,
         [Description("New description. Optional.")] string? description = null,
         [Description("New max requests per API; 0 = remove the limit. Optional.")] int? requestLimitPerApi = null,
         [Description("New API ids; empty array = all APIs. Optional.")] int[]? apiIds = null,
@@ -222,8 +288,8 @@ public sealed class RunTools
             title ?? current.Title,
             sprint ?? current.Sprint ?? throw new ModelContextProtocol.McpException("This run has no sprint yet — pass sprint."),
             description ?? current.Description,
-            (environment ?? current.Environment).ToUpperInvariant(),
-            runType ?? current.RunType,
+            NormalizeEnvironment(environment ?? current.Environment),
+            NormalizeRunType(runType ?? current.RunType),
             requestLimitPerApi is null ? current.RequestLimitPerApi : requestLimitPerApi > 0 ? requestLimitPerApi : null,
             apiIds ?? current.ApiIds,
             maxParallelApis ?? current.MaxParallelApis,
@@ -233,4 +299,11 @@ public sealed class RunTools
         McpToolSupport.Ensure(await sender.Send(new RerunRunCommand(projectCode, runId, settings), cancellationToken));
         return $"Run {runId} reset and queued to re-run. Use get_run to follow it.";
     }
+
+    /// <summary>"dev" -> "DEV". Unknown values pass through so the validator reports the allowed set.</summary>
+    private static string NormalizeEnvironment(string environment) => environment.Trim().ToUpperInvariant();
+
+    /// <summary>"hotfix" -> "Hotfix" (the spelling the UI stores). Unknown values pass through to the validator.</summary>
+    private static string NormalizeRunType(string runType) =>
+        RunRules.RunTypes.FirstOrDefault(type => string.Equals(type, runType.Trim(), StringComparison.OrdinalIgnoreCase)) ?? runType.Trim();
 }
