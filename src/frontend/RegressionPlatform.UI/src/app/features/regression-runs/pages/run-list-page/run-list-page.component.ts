@@ -6,7 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import { debounceTime, distinctUntilChanged, interval } from 'rxjs';
 
-import { AppIconsConstants } from '@core/constants';
+import { AppIconsConstants, StorageConstants } from '@core/constants';
 import {
   ButtonComponent,
   CellTemplateDirective,
@@ -101,6 +101,8 @@ export class RunListPageComponent {
   protected readonly datasetControl = new FormControl<string>('all', { nonNullable: true });
   /** One day only ('yyyy-MM-dd'); empty = any day. */
   protected readonly createdControl = new FormControl<string>('', { nonNullable: true });
+  /** Per-browser display preference, remembered in localStorage (default: shown). */
+  protected readonly showDescription = signal(RunListPageComponent.loadShowDescription());
 
   protected readonly statusOptions: ISelectOption[] = [
     { value: 'all', label: 'All' },
@@ -158,6 +160,23 @@ export class RunListPageComponent {
     PROD: 'error',
     LIVE: 'error',
   };
+
+  protected toggleDescription(show: boolean): void {
+    this.showDescription.set(show);
+    try {
+      localStorage.setItem(StorageConstants.runListShowDescription, show ? '1' : '0');
+    } catch {
+      // localStorage may be unavailable (private mode) — keep the choice for this visit only.
+    }
+  }
+
+  private static loadShowDescription(): boolean {
+    try {
+      return localStorage.getItem(StorageConstants.runListShowDescription) !== '0';
+    } catch {
+      return true;
+    }
+  }
 
   constructor() {
     // Each visit starts fresh: latest data, no filters/paging carried over from the last visit.
