@@ -83,10 +83,7 @@
 
     <ng-template appCell="dataset" let-row>
       @if (asRun(row).datasetName) {
-        <span class="flex items-center gap-1 text-body-sm text-on-surface">
-          <mat-icon class="!h-4 !w-4 shrink-0 text-[16px] text-secondary">{{ datasetIcon }}</mat-icon>
-          {{ asRun(row).datasetName }}
-        </span>
+        <span class="text-body-sm text-on-surface">{{ asRun(row).datasetName }}</span>
       } @else {
         <span class="text-body-sm text-secondary">—</span>
       }

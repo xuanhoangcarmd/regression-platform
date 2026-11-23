@@ -91,7 +91,6 @@ export class RunListPageComponent {
   protected readonly editIcon = AppIconsConstants.edit;
   protected readonly deleteIcon = AppIconsConstants.delete;
   protected readonly exportIcon = AppIconsConstants.download;
-  protected readonly datasetIcon = AppIconsConstants.datasets;
 
   protected readonly searchControl = new FormControl<string>('', { nonNullable: true });
   protected readonly statusControl = new FormControl<RunStatusFilter>('all', { nonNullable: true });
