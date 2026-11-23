@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -33,6 +33,7 @@ import { RunCreateModalComponent } from '../modals/run-create-modal/run-create-m
   imports: [
     DatePipe,
     DecimalPipe,
+    NgClass,
     ReactiveFormsModule,
     MatIconModule,
     ButtonComponent,
@@ -131,6 +132,22 @@ export class RunListPageComponent {
     Cancelled: 'warning',
   };
 
+  // Full class strings (not built dynamically) so Tailwind keeps them in the bundle.
+  private static readonly sprintPalette: readonly string[] = [
+    'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200',
+    'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200',
+    'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200',
+    'bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-200',
+    'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-200',
+    'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200',
+    'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200',
+    'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200',
+    'bg-lime-100 text-lime-800 dark:bg-lime-900/40 dark:text-lime-200',
+    'bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-900/40 dark:text-fuchsia-200',
+    'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-200',
+    'bg-pink-100 text-pink-800 dark:bg-pink-900/40 dark:text-pink-200',
+  ];
+
   private static readonly environmentTones: Record<string, StatusTone> = {
     DEV: 'info',
     QA: 'success',
@@ -176,6 +193,16 @@ export class RunListPageComponent {
 
   protected statusTone(status: RunStatus): StatusTone {
     return RunListPageComponent.statusTones[status];
+  }
+
+  /**
+   * Soft colour for a Sprint chip: the same sprint always gets the same colour, and the project's
+   * sprints (in natural order) get distinct colours — so runs of one sprint are easy to spot.
+   */
+  protected sprintChipClass(sprint: string): string {
+    const palette = RunListPageComponent.sprintPalette;
+    const index = this.service.sprintColorIndex().get(sprint.trim().toLowerCase()) ?? 0;
+    return palette[index % palette.length];
   }
 
   protected environmentTone(environment: string): StatusTone {

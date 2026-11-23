@@ -69,7 +69,8 @@
         <div class="flex min-w-0 items-center gap-1.5">
           @if (asRun(row).sprint) {
             <span
-              class="shrink-0 rounded bg-surface-container-high px-1.5 py-px text-label-xs font-label-xs text-on-surface"
+              class="shrink-0 rounded px-1.5 py-px text-label-xs font-label-xs"
+              [ngClass]="sprintChipClass(asRun(row).sprint!)"
               title="Sprint"
               >{{ asRun(row).sprint }}</span
             >

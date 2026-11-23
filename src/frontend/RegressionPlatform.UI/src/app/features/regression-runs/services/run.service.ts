@@ -143,6 +143,16 @@ export class RunService {
     RunService.withAll(this.distinct(this.allRuns().map((run) => run.environment)).map((env) => ({ value: env, label: env }))),
   );
 
+  /**
+   * Colour slot per sprint (case-insensitive key → 0, 1, 2…), in natural sort order of the project's
+   * sprints. Same sprint → same slot; distinct sprints get distinct slots (until the palette wraps).
+   */
+  readonly sprintColorIndex = computed(() => {
+    const keys = [...new Set(this.allRuns().map((run) => (run.sprint ?? '').trim().toLowerCase()).filter(Boolean))];
+    keys.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    return new Map(keys.map((key, index) => [key, index]));
+  });
+
   readonly sprintOptions = computed(() =>
     RunService.withAll(
       this.distinct(this.allRuns().map((run) => run.sprint ?? ''))
