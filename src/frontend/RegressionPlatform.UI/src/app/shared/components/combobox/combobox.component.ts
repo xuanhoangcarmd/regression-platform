@@ -112,7 +112,6 @@ let nextComboboxId = 0;
               (click)="select(option)"
               (keydown.enter)="select(option)"
               (mouseenter)="activeIndex.set(i)"
-              [title]="optionTitle(option)"
               [ngClass]="i === activeIndex() ? 'bg-surface-container-low' : ''"
               class="flex cursor-pointer items-start gap-2 px-3 py-2"
             >
