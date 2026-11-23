@@ -58,7 +58,7 @@
     <!-- Run Name: title, then the description on its own line, then sprint · language chips. -->
     <ng-template appCell="title" let-row>
       <div class="flex min-w-0 max-w-[460px] flex-col gap-1">
-        <span class="truncate text-body-sm font-medium text-on-surface" [title]="asRun(row).title">{{
+        <span class="truncate text-body-md font-medium text-on-surface" [title]="asRun(row).title">{{
           asRun(row).title
         }}</span>
         @if (asRun(row).description) {
@@ -76,13 +76,13 @@
           }
           @if (asRun(row).language) {
             <span
-              class="shrink-0 rounded border border-primary-container px-1.5 py-px text-label-xs font-label-xs text-primary"
+              class="shrink-0 rounded bg-surface-container-high px-1.5 py-px text-label-xs font-label-xs text-secondary"
               title="Language (run override)"
               >{{ asRun(row).language }}</span
             >
           } @else if (asRun(row).configuredLanguage) {
             <span
-              class="shrink-0 rounded border border-dashed border-outline-variant px-1.5 py-px text-label-xs font-label-xs text-secondary"
+              class="shrink-0 rounded bg-surface-container-high px-1.5 py-px text-label-xs font-label-xs italic text-secondary"
               [title]="'Language (from ' + asRun(row).environment + ' configuration)'"
               >{{ asRun(row).configuredLanguage }}</span
             >
