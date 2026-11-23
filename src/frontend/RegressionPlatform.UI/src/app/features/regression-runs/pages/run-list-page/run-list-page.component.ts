@@ -56,6 +56,7 @@ export class RunListPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly runs = this.service.runs;
+  protected readonly loading = this.service.loading;
   protected readonly totalCount = this.service.totalCount;
   protected readonly pageNumber = this.service.pageNumber;
   protected readonly pageSize = this.service.pageSize;

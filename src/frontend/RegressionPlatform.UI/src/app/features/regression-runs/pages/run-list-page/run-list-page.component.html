@@ -43,7 +43,8 @@
     sortKey="createdDate"
     [sortDirection]="createdSortDir()"
     (sortChange)="onSort($event)"
-    emptyMessage="No runs found."
+    [loading]="loading()"
+    [emptyMessage]="loading() ? '' : 'No runs found.'"
   >
     <ng-template appCell="id" let-row>
       <span class="text-code-sm font-code-sm font-medium text-primary">{{ displayRunId(asRun(row).id) }}</span>
