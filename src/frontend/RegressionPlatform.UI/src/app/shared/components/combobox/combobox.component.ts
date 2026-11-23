@@ -116,12 +116,21 @@ let nextComboboxId = 0;
               [ngClass]="i === activeIndex() ? 'bg-surface-container-low' : ''"
               class="flex cursor-pointer items-start gap-2 px-3 py-2"
             >
+              <!-- The hovered / keyboard-active row shows its full text (wraps); the others stay one line. -->
               <span class="min-w-0 flex-1">
-                <span class="block truncate text-body-sm text-on-surface" [class.font-medium]="option.value === value()">
+                <span
+                  class="block text-body-sm text-on-surface"
+                  [ngClass]="i === activeIndex() ? 'whitespace-normal break-words' : 'truncate'"
+                  [class.font-medium]="option.value === value()"
+                >
                   {{ option.label }}
                 </span>
                 @if (option.description) {
-                  <span class="block truncate text-label-xs font-label-xs text-secondary">{{ option.description }}</span>
+                  <span
+                    class="block text-label-xs font-label-xs text-secondary"
+                    [ngClass]="i === activeIndex() ? 'whitespace-normal break-words' : 'truncate'"
+                    >{{ option.description }}</span
+                  >
                 }
               </span>
               @if (option.value === value()) {
