@@ -50,7 +50,7 @@ public sealed class UpdateRunCommandHandler(
 
         run.DatasetId = request.DatasetId;
         run.Title = request.Title.Trim();
-        run.Sprint = RunRules.ComposeSprint(request.Sprint, run.Sprint);
+        run.Sprint = request.Sprint.Trim();
         run.Language = string.IsNullOrWhiteSpace(request.Language) ? null : request.Language.Trim();
         run.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
         run.Environment = request.Environment;

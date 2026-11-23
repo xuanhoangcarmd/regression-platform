@@ -16,32 +16,8 @@ public static class RunRules
     /// <summary>Allowed run types.</summary>
     public static readonly IReadOnlyList<string> RunTypes = ["Sprint", "Hotfix", "Smoke", "Regression"];
 
-    /// <summary>Prefix the system puts in front of the sprint the user types ("4" → "Sprint 4").</summary>
-    public const string SprintPrefix = "Sprint ";
-
-    /// <summary>Max length of the typed sprint part (Run.Sprint is NVARCHAR(100), the prefix takes the rest).</summary>
-    public const int SprintInputMaxLength = 90;
-
-    /// <summary>
-    /// Builds the stored sprint from what the user typed: "4" → "Sprint 4", "hotfix-1" → "Sprint hotfix-1".
-    /// A leading "Sprint" the user typed anyway is not doubled. When the input equals the run's
-    /// <paramref name="currentSprint"/> (an edit that left it untouched) the stored value is kept as is,
-    /// so older sprints such as "SP-03" survive an edit or re-run.
-    /// </summary>
-    public static string ComposeSprint(string input, string? currentSprint = null)
-    {
-        var typed = input.Trim();
-        if (currentSprint is not null && string.Equals(typed, currentSprint.Trim(), StringComparison.Ordinal))
-        {
-            return currentSprint.Trim();
-        }
-
-        if (typed.StartsWith(SprintPrefix, StringComparison.OrdinalIgnoreCase))
-        {
-            typed = typed[SprintPrefix.Length..].Trim();
-        }
-        return SprintPrefix + typed;
-    }
+    /// <summary>Max length of the sprint (Run.Sprint is NVARCHAR(100)). Stored exactly as typed (trimmed).</summary>
+    public const int SprintMaxLength = 100;
 
     public static bool IsEnvironment(string? value) => value is not null && Environments.Contains(value, StringComparer.Ordinal);
 

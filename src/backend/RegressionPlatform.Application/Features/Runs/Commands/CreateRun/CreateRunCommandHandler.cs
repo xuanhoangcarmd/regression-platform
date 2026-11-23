@@ -45,7 +45,7 @@ public sealed class CreateRunCommandHandler(
             ProjectId = projectId.Value,
             DatasetId = request.DatasetId,
             Title = request.Title.Trim(),
-            Sprint = RunRules.ComposeSprint(request.Sprint),
+            Sprint = request.Sprint.Trim(),
             Language = string.IsNullOrWhiteSpace(request.Language) ? null : request.Language.Trim(),
             Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
             Environment = request.Environment,
