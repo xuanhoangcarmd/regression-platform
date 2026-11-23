@@ -58,7 +58,7 @@
     <!-- Run Name: title, then the description on its own line, then sprint · language chips. -->
     <ng-template appCell="title" let-row>
       <div class="flex min-w-0 max-w-[460px] flex-col gap-1">
-        <span class="truncate text-body-sm font-medium text-on-surface" [title]="asRun(row).title">{{
+        <span class="truncate text-[13px] font-medium leading-[19px] text-on-surface" [title]="asRun(row).title">{{
           asRun(row).title
         }}</span>
         @if (asRun(row).description) {
