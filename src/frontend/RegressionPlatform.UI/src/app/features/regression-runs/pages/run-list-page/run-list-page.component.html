@@ -36,6 +36,20 @@
         <app-select [formControl]="datasetControl" [options]="datasetFilterOptions()" />
       </div>
       <div class="flex items-center gap-2">
+        <span class="whitespace-nowrap text-body-sm text-secondary">Created</span>
+        <app-input class="w-[150px]" type="date" [formControl]="createdControl" />
+        @if (createdControl.value) {
+          <button
+            type="button"
+            title="Clear date"
+            (click)="createdControl.setValue('')"
+            class="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-surface-container-low hover:text-on-surface"
+          >
+            <mat-icon class="text-[18px]">close</mat-icon>
+          </button>
+        }
+      </div>
+      <div class="flex items-center gap-2">
         <span class="whitespace-nowrap text-body-sm text-secondary">Status</span>
         <app-select [formControl]="statusControl" [options]="statusOptions" />
       </div>

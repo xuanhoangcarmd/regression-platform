@@ -99,6 +99,8 @@ export class RunListPageComponent {
   protected readonly sprintControl = new FormControl<string>('all', { nonNullable: true });
   protected readonly apiControl = new FormControl<string>('all', { nonNullable: true });
   protected readonly datasetControl = new FormControl<string>('all', { nonNullable: true });
+  /** One day only ('yyyy-MM-dd'); empty = any day. */
+  protected readonly createdControl = new FormControl<string>('', { nonNullable: true });
 
   protected readonly statusOptions: ISelectOption[] = [
     { value: 'all', label: 'All' },
@@ -179,6 +181,9 @@ export class RunListPageComponent {
     this.datasetControl.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe((datasetId) => this.service.setFilter({ datasetId }));
+    this.createdControl.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((createdDate) => this.service.setFilter({ createdDate }));
 
     // Live progress while viewing the list: poll only the running runs currently on screen (by id).
     // Scoped to this page — takeUntilDestroyed stops it when navigating away (no global spam).

@@ -1,3 +1,4 @@
+import { formatDate } from '@angular/common';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, map, of, switchMap, tap } from 'rxjs';
@@ -10,6 +11,15 @@ import { Observable } from 'rxjs';
 
 import { RunApiService } from '../apis/run-api.service';
 import { IRun, IRunCreate, IRunEdit, IRunListFilter, IRunProgress, RunStatusFilter } from '../models/run.model';
+
+/** Runs list filters with nothing selected. */
+const EMPTY_RUN_FILTER: IRunListFilter = {
+  environment: 'all',
+  sprint: 'all',
+  apiId: 'all',
+  datasetId: 'all',
+  createdDate: '',
+};
 
 /**
  * Owns the Runs list state (search, filters, Created sort, paging) + the API options for the create form.
@@ -27,7 +37,7 @@ export class RunService {
 
   readonly search = signal('');
   readonly status = signal<RunStatusFilter>('all');
-  readonly filter = signal<IRunListFilter>({ environment: 'all', sprint: 'all', apiId: 'all', datasetId: 'all' });
+  readonly filter = signal<IRunListFilter>({ ...EMPTY_RUN_FILTER });
   /** Created-date sort direction (the list is always ordered by Created). */
   readonly createdSortDir = signal<'asc' | 'desc'>('desc');
   readonly pageNumber = signal(1);
@@ -115,12 +125,14 @@ export class RunService {
   private readonly filtered = computed(() => {
     const term = this.search().trim().toLowerCase();
     const status = this.status();
-    const { environment, sprint, apiId, datasetId } = this.filter();
+    const { environment, sprint, apiId, datasetId, createdDate } = this.filter();
     const rows = this.allRuns().filter((run) => {
       const matchesStatus = status === 'all' || run.status === status;
       const matchesEnvironment = environment === 'all' || run.environment === environment;
       const matchesSprint = sprint === 'all' || (run.sprint ?? '') === sprint;
       const matchesDataset = datasetId === 'all' || String(run.datasetId ?? '') === datasetId;
+      // Same day as shown in the Created column (DatePipe / local time).
+      const matchesCreated = !createdDate || formatDate(run.createdDate, 'yyyy-MM-dd', 'en-US') === createdDate;
       const matchesApi = apiId === 'all' || (run.apis ?? []).some((api) => String(api.apiId) === apiId);
       const matchesTerm =
         !term ||
@@ -129,7 +141,15 @@ export class RunService {
         (run.datasetName ?? '').toLowerCase().includes(term) ||
         (run.language ?? '').toLowerCase().includes(term) ||
         (run.description ?? '').toLowerCase().includes(term);
-      return matchesStatus && matchesEnvironment && matchesSprint && matchesDataset && matchesApi && matchesTerm;
+      return (
+        matchesStatus &&
+        matchesEnvironment &&
+        matchesSprint &&
+        matchesDataset &&
+        matchesCreated &&
+        matchesApi &&
+        matchesTerm
+      );
     });
     // The API returns newest first; ascending just reverses by date (id breaks ties).
     const direction = this.createdSortDir() === 'asc' ? 1 : -1;
@@ -273,7 +293,7 @@ export class RunService {
     this.allRuns.set([]);
     this.search.set('');
     this.status.set('all');
-    this.filter.set({ environment: 'all', sprint: 'all', apiId: 'all', datasetId: 'all' });
+    this.filter.set({ ...EMPTY_RUN_FILTER });
     this.createdSortDir.set('desc');
     this.pageNumber.set(1);
     this.resetTrigger.update((value) => value + 1);
