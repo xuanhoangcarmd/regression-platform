@@ -48,18 +48,24 @@
     [sortDirection]="createdSortDir()"
     (sortChange)="onSort($event)"
     [loading]="loading()"
+    [striped]="true"
     [emptyMessage]="loading() ? '' : 'No runs found.'"
   >
     <ng-template appCell="id" let-row>
       <span class="text-code-sm font-code-sm font-medium text-primary">{{ displayRunId(asRun(row).id) }}</span>
     </ng-template>
 
-    <!-- Run Name: title on one line, then a compact meta line (sprint · language · description). -->
+    <!-- Run Name: title, then the description on its own line, then sprint · language chips. -->
     <ng-template appCell="title" let-row>
       <div class="flex min-w-0 max-w-[460px] flex-col gap-1">
         <span class="truncate text-body-sm font-medium text-on-surface" [title]="asRun(row).title">{{
           asRun(row).title
         }}</span>
+        @if (asRun(row).description) {
+          <span class="truncate text-body-sm text-secondary" [title]="asRun(row).description">{{
+            asRun(row).description
+          }}</span>
+        }
         <div class="flex min-w-0 items-center gap-1.5">
           @if (asRun(row).sprint) {
             <span
@@ -79,13 +85,6 @@
               class="shrink-0 rounded border border-dashed border-outline-variant px-1.5 py-px text-label-xs font-label-xs text-secondary"
               [title]="'Language (from ' + asRun(row).environment + ' configuration)'"
               >{{ asRun(row).configuredLanguage }}</span
-            >
-          }
-          @if (asRun(row).description) {
-            <span
-              class="min-w-0 truncate text-label-xs font-label-xs text-secondary"
-              [title]="asRun(row).description"
-              >{{ asRun(row).description }}</span
             >
           }
         </div>

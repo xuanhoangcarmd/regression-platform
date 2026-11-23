@@ -36,6 +36,8 @@ export class DataTableComponent {
   readonly emptyMessage = input<string>('No data.');
   /** When true, dims the table and shows a spinner overlay (keeps current rows visible, e.g. while paging). */
   readonly loading = input<boolean>(false);
+  /** Alternate row backgrounds (white / light grey) for easier scanning of dense tables. */
+  readonly striped = input<boolean>(false);
   readonly sortChange = output<string>();
 
   private readonly cellTemplates = contentChildren(CellTemplateDirective);
