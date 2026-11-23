@@ -1,5 +1,6 @@
 using MediatR;
 using RegressionPlatform.Application.Features.Datasets;
+using RegressionPlatform.Application.Features.ProjectConfiguration;
 using RegressionPlatform.Application.Features.Projects;
 using RegressionPlatform.Shared.Results;
 
@@ -9,6 +10,7 @@ public sealed class RerunRunCommandHandler(
     IRunRepository runRepository,
     IProjectRepository projectRepository,
     IDatasetRepository datasetRepository,
+    IProjectConfigurationRepository configurationRepository,
     IRunExecutionQueue executionQueue
 ) : IRequestHandler<RerunRunCommand, Result>
 {
@@ -48,10 +50,14 @@ public sealed class RerunRunCommandHandler(
             {
                 return Result.Conflict(new Error("Dataset.Inactive", "This dataset is inactive and cannot be run."));
             }
+            if (await RunRules.CheckApiIdsAsync(datasetRepository, settings.DatasetId, settings.ApiIds, cancellationToken) is { } apiError)
+            {
+                return Result.ValidationFailure([apiError]);
+            }
 
             run.DatasetId = settings.DatasetId;
             run.Title = settings.Title.Trim();
-            run.Sprint = settings.Sprint.Trim();
+            run.Sprint = RunRules.ComposeSprint(settings.Sprint, run.Sprint);
             run.Language = string.IsNullOrWhiteSpace(settings.Language) ? null : settings.Language.Trim();
             run.Description = string.IsNullOrWhiteSpace(settings.Description) ? null : settings.Description.Trim();
             run.Environment = settings.Environment;
@@ -60,6 +66,12 @@ public sealed class RerunRunCommandHandler(
             run.MaxParallelApis = settings.MaxParallelApis;
             run.MaxParallelRequestsPerApi = settings.MaxParallelRequestsPerApi;
             apiIds = settings.ApiIds;
+        }
+
+        // Fail fast instead of queuing a run the worker would only mark Failed.
+        if (await RunRules.CheckEnvironmentConfiguredAsync(configurationRepository, projectId.Value, run.Environment, cancellationToken) is { } envError)
+        {
+            return Result.Conflict(envError);
         }
 
         // Atomically Completed/Failed/Cancelled → Queued (+ settings applied, old responses removed).

@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, formatDate } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -10,7 +10,7 @@ import { RunApiService } from '@features/regression-runs/apis/run-api.service';
 import { CompareBaselineMode } from '@features/regression-runs/models/expected-response.model';
 import { IRun } from '@features/regression-runs/models/run.model';
 import { displayRunId } from '@features/regression-runs/services/run.service';
-import { ISelectOption, ModalComponent, SelectComponent } from '@shared/components';
+import { ComboboxComponent, IComboboxOption, ISelectOption, ModalComponent, SelectComponent } from '@shared/components';
 
 import { ICompareCreate } from '../../../models/compare.model';
 
@@ -18,7 +18,7 @@ import { ICompareCreate } from '../../../models/compare.model';
 @Component({
   selector: 'app-compare-create-modal',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, ReactiveFormsModule, ModalComponent, SelectComponent],
+  imports: [DatePipe, DecimalPipe, ReactiveFormsModule, ModalComponent, SelectComponent, ComboboxComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './compare-create-modal.component.html',
 })
@@ -43,11 +43,103 @@ export class CompareCreateModalComponent {
     { initialValue: [] as IRun[] },
   );
 
-  /** Run dropdown options (with a placeholder); value = id as string. */
-  protected readonly runOptions = computed<ISelectOption[]>(() => [
-    { value: '', label: '-- Select Run --' },
-    ...this.runs().map((run) => ({ value: String(run.id), label: `${displayRunId(run.id)} - ${run.title}` })),
-  ]);
+  protected readonly form = this.formBuilder.group({
+    runAId: ['', [Validators.required]],
+    runBId: ['', [Validators.required]],
+    apiScope: ['all'],
+    baselineMode: ['Expected' as CompareBaselineMode],
+    /** Default on (the original behaviour); off = key order and array order count as differences. */
+    ignoreOrder: [true],
+  });
+
+  /** Filters that narrow both run pickers ('' = all). */
+  protected readonly filters = this.formBuilder.group({ sprint: [''], environment: [''], datasetId: [''] });
+  private readonly filterValue = toSignal(this.filters.valueChanges.pipe(startWith(this.filters.getRawValue())), {
+    initialValue: this.filters.getRawValue(),
+  });
+
+  protected readonly sprintFilterOptions = computed<ISelectOption[]>(() =>
+    this.distinctOptions(this.runs().map((run) => run.sprint?.trim() || null), 'All sprints'),
+  );
+  protected readonly environmentFilterOptions = computed<ISelectOption[]>(() =>
+    this.distinctOptions(this.runs().map((run) => run.environment), 'All environments'),
+  );
+  protected readonly datasetFilterOptions = computed<ISelectOption[]>(() => {
+    const byId = new Map<string, string>();
+    for (const run of this.runs()) {
+      if (run.datasetId != null) {
+        byId.set(String(run.datasetId), run.datasetName ?? `Dataset ${run.datasetId}`);
+      }
+    }
+    return [
+      { value: '', label: 'All datasets' },
+      ...[...byId].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label)),
+    ];
+  });
+
+  protected readonly hasActiveFilter = computed(() => {
+    const f = this.filterValue();
+    return !!(f.sprint || f.environment || f.datasetId);
+  });
+
+  /** Completed runs matching the filters. */
+  private readonly filteredRuns = computed(() => {
+    const f = this.filterValue();
+    return this.runs().filter(
+      (run) =>
+        (!f.sprint || (run.sprint?.trim() ?? '') === f.sprint) &&
+        (!f.environment || run.environment === f.environment) &&
+        (!f.datasetId || String(run.datasetId ?? '') === f.datasetId),
+    );
+  });
+
+  /** Selected run values, so a run already picked stays visible even when the filters exclude it. */
+  private readonly selectedIds = toSignal(
+    this.form.valueChanges.pipe(
+      startWith(this.form.getRawValue()),
+      map((value) => [value.runAId, value.runBId].filter((id): id is string => !!id)),
+    ),
+    { initialValue: [] as string[] },
+  );
+
+  /** Searchable run options: "RUN-12 - title" + a meta line (sprint · env · dataset · language · created). */
+  protected readonly runOptions = computed<IComboboxOption[]>(() => {
+    const visible = new Set(this.filteredRuns().map((run) => run.id));
+    const selected = new Set(this.selectedIds());
+    return this.runs()
+      .filter((run) => visible.has(run.id) || selected.has(String(run.id)))
+      .map((run) => {
+        const description = [
+          run.sprint,
+          run.environment,
+          run.datasetName,
+          run.language ?? run.configuredLanguage,
+          formatDate(run.createdDate, 'dd/MM/yyyy HH:mm', 'en-US'),
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        return {
+          value: String(run.id),
+          label: `${displayRunId(run.id)} - ${run.title}`,
+          description,
+          keywords: `${run.id} ${run.description ?? ''} ${run.runType}`,
+        };
+      });
+  });
+
+  /** Number of runs left after filtering (shown next to the filters). */
+  protected readonly filteredCount = computed(() => this.filteredRuns().length);
+
+  protected resetFilters(): void {
+    this.filters.reset({ sprint: '', environment: '', datasetId: '' });
+  }
+
+  private distinctOptions(values: (string | null | undefined)[], allLabel: string): ISelectOption[] {
+    const distinct = [...new Set(values.filter((value): value is string => !!value))].sort((a, b) =>
+      b.localeCompare(a, undefined, { numeric: true }),
+    );
+    return [{ value: '', label: allLabel }, ...distinct.map((value) => ({ value, label: value }))];
+  }
 
   /** Project APIs for the "specific APIs" scope. */
   protected readonly apiOptions = toSignal(
@@ -59,15 +151,6 @@ export class CompareCreateModalComponent {
   );
 
   protected readonly selectedApiIds = signal<Set<number>>(new Set());
-
-  protected readonly form = this.formBuilder.group({
-    runAId: ['', [Validators.required]],
-    runBId: ['', [Validators.required]],
-    apiScope: ['all'],
-    baselineMode: ['Expected' as CompareBaselineMode],
-    /** Default on (the original behaviour); off = key order and array order count as differences. */
-    ignoreOrder: [true],
-  });
 
   /** Edited (expected) responses across both selected runs (null = no run selected / loading). */
   protected readonly editedCount = toSignal(

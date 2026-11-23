@@ -4,6 +4,7 @@ using RegressionPlatform.Application.Abstractions;
 using RegressionPlatform.Application.Features.ApiDefinition;
 using RegressionPlatform.Application.Features.Compare;
 using RegressionPlatform.Application.Features.DataLibrary;
+using RegressionPlatform.Application.Features.PayloadGenerator;
 using RegressionPlatform.Application.Features.Datasets;
 using RegressionPlatform.Application.Features.IgnoreRule;
 using RegressionPlatform.Application.Features.ProjectConfiguration;
@@ -62,6 +63,24 @@ public static class DependencyInjection
         services.AddScoped<RunExecutor>();
         services.AddScoped<IRunRequestExecutor>(sp => sp.GetRequiredService<RunExecutor>());
         services.AddHostedService<RunExecutionBackgroundService>();
+
+        // Payload V6 Generator (external service, same one the web UI's Payload Generator calls).
+        var payloadGeneratorOptions = new PayloadGeneratorOptions
+        {
+            BaseUrl = configuration[$"{PayloadGeneratorOptions.SectionName}:BaseUrl"] ?? PayloadGeneratorOptions.DefaultBaseUrl,
+            TimeoutSeconds = int.TryParse(configuration[$"{PayloadGeneratorOptions.SectionName}:TimeoutSeconds"], out var payloadTimeout)
+                ? payloadTimeout
+                : 60,
+        };
+        services.AddHttpClient<IPayloadGeneratorClient, PayloadGeneratorClient>(client =>
+        {
+            if (!string.IsNullOrWhiteSpace(payloadGeneratorOptions.BaseUrl))
+            {
+                // Trailing slash so relative paths ("generate-raw-payload") append to the /api segment.
+                client.BaseAddress = new Uri(payloadGeneratorOptions.BaseUrl.TrimEnd('/') + "/");
+            }
+            client.Timeout = TimeSpan.FromSeconds(payloadGeneratorOptions.TimeoutSeconds);
+        });
 
         // Compare execution (background worker): queue + engine.
         services.AddSingleton<CompareExecutionQueue>();

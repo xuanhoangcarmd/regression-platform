@@ -33,6 +33,15 @@ export const routes: Routes = [
           ),
         data: { breadcrumb: 'Settings' },
       },
+      {
+        // A generated payload shared by link (e.g. from the AI generate_payload tool); expires after ~5 minutes.
+        path: `${RouteConstants.payloads}/:token`,
+        loadComponent: () =>
+          import('@features/payload-generator/pages/generated-payload-page/generated-payload-page.component').then(
+            (m) => m.GeneratedPayloadPageComponent,
+          ),
+        data: { breadcrumb: 'Generated Payload' },
+      },
       // Other top-level features are lazy-loaded the same way once their pages/routes exist:
       //   { path: RouteConstants.apiDefinitions,  loadChildren: () => import('@features/api-definitions/api-definitions.routes').then(m => m.API_DEFINITIONS_ROUTES) },
       //   { path: RouteConstants.requestPool,     loadChildren: () => import('@features/request-pool/request-pool.routes').then(m => m.REQUEST_POOL_ROUTES) },

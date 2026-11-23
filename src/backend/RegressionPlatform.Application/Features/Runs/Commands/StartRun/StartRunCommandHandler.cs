@@ -1,4 +1,5 @@
 using MediatR;
+using RegressionPlatform.Application.Features.ProjectConfiguration;
 using RegressionPlatform.Application.Features.Projects;
 using RegressionPlatform.Shared.Results;
 
@@ -7,6 +8,7 @@ namespace RegressionPlatform.Application.Features.Runs.Commands.StartRun;
 public sealed class StartRunCommandHandler(
     IRunRepository runRepository,
     IProjectRepository projectRepository,
+    IProjectConfigurationRepository configurationRepository,
     IRunExecutionQueue executionQueue
 ) : IRequestHandler<StartRunCommand, Result>
 {
@@ -22,6 +24,12 @@ public sealed class StartRunCommandHandler(
         if (run is null || run.ProjectId != projectId.Value)
         {
             return Result.NotFound(new Error("Run.NotFound", $"Run {request.RunId} does not exist in the project."));
+        }
+
+        // Fail fast instead of queuing a run the worker would only mark Failed.
+        if (await RunRules.CheckEnvironmentConfiguredAsync(configurationRepository, projectId.Value, run.Environment, cancellationToken) is { } envError)
+        {
+            return Result.Conflict(envError);
         }
 
         // Atomically Pending → Queued (guards double-start under concurrency). The background worker

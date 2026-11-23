@@ -14,6 +14,9 @@ public interface IApiRequestRepository
 
     Task<ApiRequestDetailResponse?> GetByIdAsync(long id, CancellationToken cancellationToken);
 
+    /// <summary>Full request inputs of a dataset (optionally the requests a run executed, with its result), paged.</summary>
+    Task<PagedResult<RequestInputRow>> GetInputsPagedAsync(RequestInputListParameters parameters, CancellationToken cancellationToken);
+
     Task<long> CreateAsync(ApiRequest request, CancellationToken cancellationToken);
 
     /// <summary>Bulk-inserts requests; returns the number of rows inserted.</summary>

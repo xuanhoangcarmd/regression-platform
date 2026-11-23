@@ -20,6 +20,30 @@ internal static class ApiRequestSql
         $"SELECT {SelectColumns} {From} "
         + $"ORDER BY {orderByColumn} {direction} OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;";
 
+    // ----- Request inputs (MCP): full input + optional run result; column order matches RequestInputRow -----
+
+    private const string InputsFrom =
+        "FROM ApiRequest r INNER JOIN Api a ON a.Id = r.ApiId "
+        + "LEFT JOIN RunResponse rr ON @RunId IS NOT NULL AND rr.RunId = @RunId AND rr.RequestId = r.Id "
+        + "WHERE r.DatasetId = @DatasetId "
+        + "AND (@ApiId IS NULL OR r.ApiId = @ApiId) "
+        + "AND (@FilterApis = 0 OR r.ApiId IN @ApiIds) "
+        + "AND (@RequestId IS NULL OR r.Id = @RequestId) "
+        + "AND (@Search IS NULL OR r.Title LIKE @Search ESCAPE '\\' OR r.Description LIKE @Search ESCAPE '\\') "
+        // Executed run: exactly the requests it ran (even if since deactivated). Otherwise: live requests.
+        + "AND ((@OnlyExecuted = 1 AND rr.Id IS NOT NULL) "
+        + "  OR (@OnlyExecuted = 0 AND r.IsDeleted = 0 AND (@IncludeInactive = 1 OR r.IsActive = 1)))";
+
+    public const string InputsCount = $"SELECT COUNT(1) {InputsFrom};";
+
+    public const string InputsPaged =
+        "SELECT r.Id AS RequestId, r.ApiId, a.Name AS ApiName, a.Method, a.Endpoint, r.Title, r.Description, "
+        + "r.HeadersJson, r.QueryStringJson, r.RequestBody, r.Version, r.IsActive, "
+        + "CAST(CASE WHEN rr.Id IS NULL THEN 0 ELSE 1 END AS BIT) AS HasRunResponse, "
+        + "rr.StatusCode, rr.DurationMs, rr.ErrorMessage "
+        + InputsFrom
+        + " ORDER BY a.Name, r.ApiId, r.Id OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;";
+
     public const string GetById =
         "SELECT r.Id, r.ApiId, r.Title, r.Description, r.HeadersJson, r.QueryStringJson, r.RequestBody, r.Version, r.IsActive "
         + "FROM ApiRequest r WHERE r.Id = @Id;";
