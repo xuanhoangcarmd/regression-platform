@@ -77,13 +77,15 @@
           }
           @if (asRun(row).language) {
             <span
-              class="shrink-0 rounded bg-surface-container-high px-1.5 py-px text-label-xs font-label-xs text-on-surface"
+              class="shrink-0 rounded px-1.5 py-px text-label-xs font-label-xs"
+              [ngClass]="languageChipClass(asRun(row).language!)"
               title="Language (run override)"
               >{{ asRun(row).language }}</span
             >
           } @else if (asRun(row).configuredLanguage) {
             <span
-              class="shrink-0 rounded bg-surface-container-high px-1.5 py-px text-label-xs font-label-xs text-on-surface"
+              class="shrink-0 rounded px-1.5 py-px text-label-xs font-label-xs"
+              [ngClass]="languageChipClass(asRun(row).configuredLanguage!)"
               [title]="'Language (from ' + asRun(row).environment + ' configuration)'"
               >{{ asRun(row).configuredLanguage }}</span
             >

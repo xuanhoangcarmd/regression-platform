@@ -205,6 +205,16 @@ export class RunListPageComponent {
     return palette[index % palette.length];
   }
 
+  /**
+   * Colour for a Language chip: same language → same colour, distinct languages → distinct colours.
+   * Starts half-way through the palette so the first languages don't reuse the first sprints' colours.
+   */
+  protected languageChipClass(language: string): string {
+    const palette = RunListPageComponent.sprintPalette;
+    const index = this.service.languageColorIndex().get(language.trim().toLowerCase()) ?? 0;
+    return palette[(index + palette.length / 2) % palette.length];
+  }
+
   protected environmentTone(environment: string): StatusTone {
     return RunListPageComponent.environmentTones[environment.toUpperCase()] ?? 'neutral';
   }

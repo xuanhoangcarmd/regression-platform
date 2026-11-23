@@ -147,11 +147,12 @@ export class RunService {
    * Colour slot per sprint (case-insensitive key → 0, 1, 2…), in natural sort order of the project's
    * sprints. Same sprint → same slot; distinct sprints get distinct slots (until the palette wraps).
    */
-  readonly sprintColorIndex = computed(() => {
-    const keys = [...new Set(this.allRuns().map((run) => (run.sprint ?? '').trim().toLowerCase()).filter(Boolean))];
-    keys.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-    return new Map(keys.map((key, index) => [key, index]));
-  });
+  readonly sprintColorIndex = computed(() => RunService.colorIndex(this.allRuns().map((run) => run.sprint)));
+
+  /** Colour slot per language shown on a run (its override, else the configured one) — same rules as sprints. */
+  readonly languageColorIndex = computed(() =>
+    RunService.colorIndex(this.allRuns().map((run) => run.language || run.configuredLanguage)),
+  );
 
   readonly sprintOptions = computed(() =>
     RunService.withAll(
@@ -285,6 +286,13 @@ export class RunService {
 
   private distinct(values: string[]): string[] {
     return [...new Set(values.filter((value) => !!value?.trim()))];
+  }
+
+  /** Case-insensitive value → 0, 1, 2… in natural sort order (blank values skipped). */
+  private static colorIndex(values: (string | null | undefined)[]): Map<string, number> {
+    const keys = [...new Set(values.map((value) => (value ?? '').trim().toLowerCase()).filter(Boolean))];
+    keys.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    return new Map(keys.map((key, index) => [key, index]));
   }
 
   private static byLabel(options: ISelectOption[]): ISelectOption[] {
