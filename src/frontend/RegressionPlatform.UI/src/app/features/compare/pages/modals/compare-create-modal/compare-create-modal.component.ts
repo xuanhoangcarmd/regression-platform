@@ -109,10 +109,10 @@ export class CompareCreateModalComponent {
     return this.runs()
       .filter((run) => visible.has(run.id) || selected.has(String(run.id)))
       .map((run) => {
+        // No dataset name here: it usually repeats the run title (still searchable via keywords).
         const description = [
           run.sprint,
           run.environment,
-          run.datasetName,
           run.language ?? run.configuredLanguage,
           formatDate(run.createdDate, 'dd/MM/yyyy HH:mm', 'en-US'),
         ]
@@ -122,7 +122,7 @@ export class CompareCreateModalComponent {
           value: String(run.id),
           label: `${displayRunId(run.id)} - ${run.title}`,
           description,
-          keywords: `${run.id} ${run.description ?? ''} ${run.runType}`,
+          keywords: `${run.id} ${run.datasetName ?? ''} ${run.description ?? ''} ${run.runType}`,
         };
       });
   });
