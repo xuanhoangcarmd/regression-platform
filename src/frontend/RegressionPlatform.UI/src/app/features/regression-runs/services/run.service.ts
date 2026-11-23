@@ -38,6 +38,8 @@ export class RunService {
 
   // Bumped to force a re-fetch after a create.
   private readonly refreshTrigger = signal(0);
+  // Bumped when the page reopens (reloads the create-form dataset options too).
+  private readonly resetTrigger = signal(0);
 
   constructor() {
     // Runs — reload when the project changes or after a create. switchMap cancels stale requests.
@@ -55,10 +57,11 @@ export class RunService {
       )
       .subscribe((runs) => this.allRuns.set(runs));
 
-    // Dataset options for the create form — only Active datasets, reload when the project changes.
-    toObservable(computed(() => this.projectContext.code()))
+    // Dataset options for the create form — only Active datasets, reload when the project changes
+    // or the list is reset (so datasets added elsewhere show up when the page is reopened).
+    toObservable(computed(() => ({ projectCode: this.projectContext.code(), reset: this.resetTrigger() })))
       .pipe(
-        switchMap((projectCode) =>
+        switchMap(({ projectCode }) =>
           projectCode
             ? this.datasetApi.getDatasets().pipe(
                 map((datasets) =>
@@ -249,6 +252,21 @@ export class RunService {
 
   setPage(pageNumber: number): void {
     this.pageNumber.set(pageNumber);
+  }
+
+  /**
+   * Starts the list fresh when its page opens: clears filters/paging left from the previous visit
+   * (this service is a root singleton) and re-fetches the latest data from the API.
+   */
+  reset(): void {
+    this.allRuns.set([]);
+    this.search.set('');
+    this.status.set('all');
+    this.filter.set({ environment: 'all', sprint: 'all', apiId: 'all', datasetId: 'all' });
+    this.createdSortDir.set('desc');
+    this.pageNumber.set(1);
+    this.resetTrigger.update((value) => value + 1);
+    this.refresh();
   }
 
   private refresh(): void {
