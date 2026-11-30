@@ -16,6 +16,7 @@ public sealed class MainForm : Form
 
     private readonly TextBox runId = new() { Width = 120, PlaceholderText = "Run ID" };
     private readonly Button refresh = new() { Text = "Refresh list", AutoSize = true };
+    private readonly Button clearLog = new() { Text = "Clear log", AutoSize = true };
     private readonly ListView waiting = new()
     {
         Dock = DockStyle.Fill,
@@ -67,6 +68,16 @@ public sealed class MainForm : Form
 
         connect.Click += async (_, _) => await ConnectAsync();
         refresh.Click += async (_, _) => await RefreshAvailableAsync();
+        clearLog.Click += (_, _) =>
+        {
+            activity.Clear();
+            if (runStop is null)
+            {
+                // Idle: also reset the last run's progress so the window starts clean.
+                progress.Value = 0;
+                counters.Text = "—";
+            }
+        };
         runId.TextChanged += (_, _) => UpdateRunButton();
         waiting.SelectedIndexChanged += (_, _) =>
         {
@@ -122,7 +133,7 @@ public sealed class MainForm : Form
         runGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         runGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var runBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = false };
-        runBar.Controls.AddRange([Caption("Run ID"), runId, run, stop, refresh]);
+        runBar.Controls.AddRange([Caption("Run ID"), runId, run, stop, refresh, clearLog]);
         runGrid.Controls.Add(runBar, 0, 0);
         runGrid.Controls.Add(waiting, 0, 1);
         runBox.Controls.Add(runGrid);
@@ -273,23 +284,11 @@ public sealed class MainForm : Form
             return;
         }
 
-        // LIVE safety: confirm before claiming anything.
+        // Always confirm before taking a run (avoids a mis-click); LIVE gets a stronger warning.
         var known = availableRuns.FirstOrDefault(item => item.RunId == id);
-        if (known is not null && string.Equals(known.Environment, "PROD", StringComparison.OrdinalIgnoreCase))
+        if (!ConfirmRun(id, known))
         {
-            var answer = MessageBox.Show(
-                this,
-                $"Run {id} calls the LIVE (PROD) environment:\n\n{known.ProjectCode} · {known.Title}\n\n"
-                + $"Calls are limited to {RunExecution.ProdMaxConcurrency} at a time. Continue?",
-                "Run against LIVE?",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Warning,
-                MessageBoxDefaultButton.Button2
-            );
-            if (answer != DialogResult.Yes)
-            {
-                return;
-            }
+            return;
         }
 
         SetRunning(true);
@@ -353,6 +352,47 @@ public sealed class MainForm : Form
             runStop = null;
             SetRunning(false);
         }
+    }
+
+    /// <summary>
+    /// Small Yes/No confirmation before a run is taken. Shows what will run (from the list when known);
+    /// LIVE (PROD) uses a warning icon and mentions the concurrency cap. "No" is the default button.
+    /// </summary>
+    private bool ConfirmRun(long id, AvailableRun? known)
+    {
+        var isProd = known is not null && string.Equals(known.Environment, "PROD", StringComparison.OrdinalIgnoreCase);
+        var action = known?.IsContinue == true ? "Continue" : "Run";
+
+        string details;
+        if (known is null)
+        {
+            details = $"Run {id} (not in the list — the server will check it).";
+        }
+        else
+        {
+            details =
+                $"Run {id} · {known.Status}\n"
+                + $"{known.ProjectCode} · {known.Environment}{(string.IsNullOrWhiteSpace(known.Sprint) ? "" : $" · {known.Sprint}")}\n"
+                + known.Title;
+            if (known.IsContinue)
+            {
+                details += $"\n\n{known.StoredResponses:N0} response(s) are kept; only the missing requests run.";
+            }
+        }
+        if (isProd)
+        {
+            details += $"\n\n⚠ This calls the LIVE (PROD) environment. Calls are limited to {RunExecution.ProdMaxConcurrency} at a time.";
+        }
+
+        var answer = MessageBox.Show(
+            this,
+            $"{details}\n\n{action} this run from {Environment.MachineName}?",
+            isProd ? $"{action} against LIVE?" : $"{action} run {id}?",
+            MessageBoxButtons.YesNo,
+            isProd ? MessageBoxIcon.Warning : MessageBoxIcon.Question,
+            MessageBoxDefaultButton.Button2
+        );
+        return answer == DialogResult.Yes;
     }
 
     private void SetRunning(bool running)
