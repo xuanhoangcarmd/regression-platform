@@ -8,16 +8,22 @@ namespace RegressionPlatform.Agent;
 
 public sealed record AgentInfo(string AgentName, string MinVersion, DateTime ServerTimeUtc);
 
-public sealed record WaitingRun(
+/// <summary>A run the agent can take: Pending / Queued (run it) or Failed / Cancelled (continue it).</summary>
+public sealed record AvailableRun(
     long RunId,
     string ProjectCode,
     string Title,
     string? Sprint,
     string Environment,
+    string Status,
     string? Language,
     string? DatasetName,
-    DateTime CreatedDate
-);
+    DateTime CreatedDate,
+    int StoredResponses
+)
+{
+    public bool IsContinue => Status is "Failed" or "Cancelled";
+}
 
 public sealed record ClaimResult(string Lease, long RunId, string Title, string? Sprint, string Environment, int HeartbeatSeconds);
 
@@ -73,8 +79,8 @@ public sealed class AgentApiClient : IDisposable
 
     public Task<AgentInfo> GetInfoAsync(CancellationToken ct) => SendAsync<AgentInfo>(HttpMethod.Get, "info", null, null, ct);
 
-    public Task<List<WaitingRun>> GetWaitingRunsAsync(CancellationToken ct) =>
-        SendAsync<List<WaitingRun>>(HttpMethod.Get, "runs/waiting", null, null, ct);
+    public Task<List<AvailableRun>> GetAvailableRunsAsync(CancellationToken ct) =>
+        SendAsync<List<AvailableRun>>(HttpMethod.Get, "runs/available", null, null, ct);
 
     public Task<ClaimResult> ClaimAsync(long runId, string machineName, CancellationToken ct) =>
         SendAsync<ClaimResult>(HttpMethod.Post, $"runs/{runId}/claim", null, new { machineName }, ct);

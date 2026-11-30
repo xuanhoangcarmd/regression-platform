@@ -12,14 +12,16 @@ prepares every call, stores the responses, shows progress and blocks conflicting
 2. **Server URL**: the platform API address (ask the admin, e.g. `https://<server>/regression-platform-api`).
    **Token**: your personal agent token (ask the admin). Press **Connect** — both are remembered for your
    Windows account (the token is encrypted).
-3. On the web, create the run (environment set to *Execution Agent* in Configurations) and press **Start**.
-   It shows **Waiting for agent**.
-4. In the agent, pick the run in the list (or type its **Run ID**) and press **▶ Run**. LIVE (PROD) runs ask
-   for confirmation and use at most 2 calls at a time.
+3. On the web, create the run — **do not press Start** (Start on the web runs it on the server, which STG /
+   LIVE block).
+4. In the agent, pick the run in the list (or type its **Run ID**) and press **▶ Run**: the agent starts it.
+   The list shows Pending / Queued runs (to run) and Failed / Cancelled runs of the last 14 days (the button
+   becomes **▶ Continue**: only the requests without a response run). LIVE (PROD) runs ask for confirmation
+   and use at most 2 calls at a time.
 5. The web shows **Running · you@machine** with progress. **■ Stop** (agent) or **Stop** (web) halts it;
-   responses already executed are kept and **Continue** on the web finishes the rest later (with any agent).
+   responses already executed are kept — **Continue** it later from the agent.
 
-If the machine sleeps or loses network for more than 2 minutes the run becomes *Failed* — use **Continue**.
+If the machine sleeps or loses network for more than 2 minutes the run becomes *Failed* — **Continue** it.
 
 ## For developers — build a release
 

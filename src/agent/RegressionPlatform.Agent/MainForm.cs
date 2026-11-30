@@ -1,7 +1,8 @@
 namespace RegressionPlatform.Agent;
 
 /// <summary>
-/// The only window: connection (server + token), the run to execute (Run ID or pick from the waiting list),
+/// The only window: connection (server + token), the run to execute (Run ID or pick from the list of runs the
+/// agent can take: Pending / Queued to run, Failed / Cancelled to continue),
 /// Run / Stop, progress and a short activity log. Built in code (no designer) to stay small and readable.
 /// </summary>
 public sealed class MainForm : Form
@@ -14,7 +15,7 @@ public sealed class MainForm : Form
     private readonly Label connection = new() { AutoSize = true, ForeColor = Color.DimGray, Text = "Not connected." };
 
     private readonly TextBox runId = new() { Width = 120, PlaceholderText = "Run ID" };
-    private readonly Button refresh = new() { Text = "Refresh waiting runs", AutoSize = true };
+    private readonly Button refresh = new() { Text = "Refresh list", AutoSize = true };
     private readonly ListView waiting = new()
     {
         Dock = DockStyle.Fill,
@@ -40,7 +41,7 @@ public sealed class MainForm : Form
 
     private AgentApiClient? api;
     private CancellationTokenSource? runStop;
-    private List<WaitingRun> waitingRuns = [];
+    private List<AvailableRun> availableRuns = [];
 
     public MainForm()
     {
@@ -50,12 +51,14 @@ public sealed class MainForm : Form
         Size = new Size(860, 680);
         StartPosition = FormStartPosition.CenterScreen;
 
-        waiting.Columns.Add("Run", 70);
+        waiting.Columns.Add("Run", 60);
+        waiting.Columns.Add("Status", 80);
         waiting.Columns.Add("Project", 70);
-        waiting.Columns.Add("Env", 55);
-        waiting.Columns.Add("Sprint", 80);
-        waiting.Columns.Add("Title", 330);
-        waiting.Columns.Add("Created", 120);
+        waiting.Columns.Add("Env", 50);
+        waiting.Columns.Add("Sprint", 75);
+        waiting.Columns.Add("Title", 300);
+        waiting.Columns.Add("Done", 60);
+        waiting.Columns.Add("Created", 90);
 
         serverUrl.Text = settings.ServerUrl;
         token.Text = settings.Token;
@@ -63,7 +66,8 @@ public sealed class MainForm : Form
         Controls.Add(BuildLayout());
 
         connect.Click += async (_, _) => await ConnectAsync();
-        refresh.Click += async (_, _) => await RefreshWaitingAsync();
+        refresh.Click += async (_, _) => await RefreshAvailableAsync();
+        runId.TextChanged += (_, _) => UpdateRunButton();
         waiting.SelectedIndexChanged += (_, _) =>
         {
             if (waiting.SelectedItems.Count == 1)
@@ -178,7 +182,7 @@ public sealed class MainForm : Form
             settings.Token = secret;
             settings.Save();
             SetConnection($"Connected as {info.AgentName} · {Environment.MachineName}", Color.ForestGreen);
-            await RefreshWaitingAsync();
+            await RefreshAvailableAsync();
         }
         catch (Exception ex)
         {
@@ -198,7 +202,7 @@ public sealed class MainForm : Form
         connection.ForeColor = color;
     }
 
-    private async Task RefreshWaitingAsync()
+    private async Task RefreshAvailableAsync()
     {
         if (api is null)
         {
@@ -206,32 +210,48 @@ public sealed class MainForm : Form
         }
         try
         {
-            waitingRuns = await api.GetWaitingRunsAsync(CancellationToken.None);
+            availableRuns = await api.GetAvailableRunsAsync(CancellationToken.None);
             waiting.BeginUpdate();
             waiting.Items.Clear();
-            foreach (var item in waitingRuns)
+            foreach (var item in availableRuns)
             {
                 var row = new ListViewItem(item.RunId.ToString());
                 row.SubItems.AddRange([
+                    item.Status,
                     item.ProjectCode,
                     item.Environment,
                     item.Sprint ?? "",
                     item.Title,
+                    item.StoredResponses > 0 ? item.StoredResponses.ToString("N0") : "",
                     item.CreatedDate.ToLocalTime().ToString("dd/MM HH:mm"),
                 ]);
                 if (string.Equals(item.Environment, "PROD", StringComparison.OrdinalIgnoreCase))
                 {
                     row.ForeColor = Color.Firebrick;
                 }
+                else if (item.IsContinue)
+                {
+                    row.ForeColor = Color.DimGray;
+                }
                 waiting.Items.Add(row);
             }
             waiting.EndUpdate();
-            Log(waitingRuns.Count == 0 ? "No run is waiting for an agent." : $"{waitingRuns.Count} run(s) waiting for an agent.");
+            UpdateRunButton();
+            Log(availableRuns.Count == 0
+                ? "No run to take (Pending / Queued / recent Failed or Cancelled)."
+                : $"{availableRuns.Count} run(s): Pending / Queued to run, Failed / Cancelled to continue.");
         }
         catch (Exception ex)
         {
-            Log($"Could not load waiting runs: {ex.Message}");
+            Log($"Could not load runs: {ex.Message}");
         }
+    }
+
+    /// <summary>"Continue" for a Failed / Cancelled run (keeps its responses), "Run" otherwise.</summary>
+    private void UpdateRunButton()
+    {
+        var item = long.TryParse(runId.Text.Trim(), out var id) ? availableRuns.FirstOrDefault(r => r.RunId == id) : null;
+        run.Text = item?.IsContinue == true ? "▶  Continue" : "▶  Run";
     }
 
     // ------------------------------------------------------------------ run
@@ -254,7 +274,7 @@ public sealed class MainForm : Form
         }
 
         // LIVE safety: confirm before claiming anything.
-        var known = waitingRuns.FirstOrDefault(item => item.RunId == id);
+        var known = availableRuns.FirstOrDefault(item => item.RunId == id);
         if (known is not null && string.Equals(known.Environment, "PROD", StringComparison.OrdinalIgnoreCase))
         {
             var answer = MessageBox.Show(
@@ -278,7 +298,9 @@ public sealed class MainForm : Form
         runStop = new CancellationTokenSource();
         try
         {
-            Log($"Claiming run {id}…");
+            Log(known?.IsContinue == true
+                ? $"Continuing run {id} ({known.StoredResponses:N0} response(s) already stored)…"
+                : $"Taking run {id}…");
             ClaimResult claim;
             try
             {
@@ -304,7 +326,7 @@ public sealed class MainForm : Form
                 if (answer != DialogResult.Yes)
                 {
                     await api.StopAsync(id, claim.Lease, CancellationToken.None);
-                    Log($"Run {id} released (Cancelled). Start it again on the web when ready.");
+                    Log($"Run {id} released (Cancelled). Continue it later from here or on the web.");
                     return;
                 }
             }
@@ -319,7 +341,7 @@ public sealed class MainForm : Form
                 RunOutcome.StoppedFromWeb => "Stopped from the web (or re-run / timed out).",
                 _ => "Finished with an error — use Continue on the web to finish the remaining requests.",
             });
-            await RefreshWaitingAsync();
+            await RefreshAvailableAsync();
         }
         catch (Exception ex)
         {
