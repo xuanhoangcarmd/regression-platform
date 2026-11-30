@@ -23,7 +23,7 @@ import {
 
 import { IApiRunStatistic, IRunCreate, IRunDetail, IRunEdit, IRunResponseItem, RunStatus } from '../../models/run.model';
 import { RunApiService } from '../../apis/run-api.service';
-import { displayRunId, formatDuration, resultStatusLabel } from '../../services/run.service';
+import { displayRunId, formatDuration, resultStatusLabel, runStatusLabel } from '../../services/run.service';
 import { RunResultsComponent } from '../../components/run-results/run-results.component';
 import { RunCreateModalComponent } from '../modals/run-create-modal/run-create-modal.component';
 import { DatasetApiService } from '@features/datasets/apis/dataset-api.service';
@@ -94,6 +94,7 @@ export class RunDetailPageComponent {
   protected readonly displayRunId = displayRunId;
   protected readonly formatDuration = formatDuration;
   protected readonly resultStatusLabel = resultStatusLabel;
+  protected readonly runStatusLabel = runStatusLabel;
   protected readonly searchIcon = AppIconsConstants.search;
 
   /** Icons for the header metadata chips. */

@@ -29,7 +29,9 @@ public sealed record RunResponse(
     // Language override for the configuration's language header; null = the configured value is used.
     string? Language,
     /// <summary>Language in the run's environment configuration (header marked as language); used when Language is null.</summary>
-    string? ConfiguredLanguage
+    string? ConfiguredLanguage,
+    /// <summary>"name@machine" of the Execution Agent running it; null when not agent-owned.</summary>
+    string? AgentName
 )
 {
     /// <summary>

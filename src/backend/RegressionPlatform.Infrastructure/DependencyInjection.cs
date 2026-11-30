@@ -61,6 +61,7 @@ public static class DependencyInjection
         services.AddSingleton<IRunExecutorIdentity, RunExecutorIdentity>();
         services.AddHttpClient(RunExecutor.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(30));
         services.AddScoped<RunExecutor>();
+        services.AddScoped<RegressionPlatform.Application.Features.Agent.IAgentRunService, AgentRunService>();
         services.AddScoped<IRunRequestExecutor>(sp => sp.GetRequiredService<RunExecutor>());
         services.AddHostedService<RunExecutionBackgroundService>();
 

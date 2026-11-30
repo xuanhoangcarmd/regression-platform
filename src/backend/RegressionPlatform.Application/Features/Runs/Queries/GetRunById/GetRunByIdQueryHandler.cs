@@ -27,6 +27,8 @@ public sealed class GetRunByIdQueryHandler(IRunRepository repository, IProjectRe
         }
 
         var statistics = await repository.GetApiStatisticsAsync(request.RunId, cancellationToken);
+        // The owning Execution Agent (if any) comes from the list read model.
+        var summary = await repository.GetByIdAsync(request.RunId, cancellationToken);
 
         var detail = new RunDetailResponse(
             run.Id,
@@ -46,7 +48,8 @@ public sealed class GetRunByIdQueryHandler(IRunRepository repository, IProjectRe
             run.CreatedDate,
             statistics.Count,
             statistics,
-            run.Language
+            run.Language,
+            summary?.AgentName
         );
 
         return Result<RunDetailResponse>.Success(detail);

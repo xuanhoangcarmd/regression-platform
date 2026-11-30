@@ -41,7 +41,7 @@ public sealed class RunExecutor(
     /// <summary>A Running run without a heartbeat for this long is treated as orphaned by recovery.</summary>
     public static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(2);
 
-    private static readonly HashSet<string> BodylessMethods = new(StringComparer.OrdinalIgnoreCase) { "GET", "HEAD" };
+    internal static readonly HashSet<string> BodylessMethods = new(StringComparer.OrdinalIgnoreCase) { "GET", "HEAD" };
 
     public async Task ExecuteAsync(long runId, CancellationToken stoppingToken)
     {
@@ -79,8 +79,8 @@ public sealed class RunExecutor(
                 return;
             }
 
-            // Claim the run (Queued → Running, atomic). 0 rows = it was cancelled (or otherwise
-            // finalized / claimed elsewhere) while waiting in the queue — nothing to execute.
+            // Claim the run (Queued → Running, atomic). 0 rows = it was cancelled, or an Execution Agent
+            // claimed it first, while it waited in the queue — nothing to execute.
             if (!await executionRepository.TryMarkRunningAsync(runId, DateTime.UtcNow, cancellationToken))
             {
                 logger.LogInformation("Run {RunId} is no longer Queued (cancelled while waiting); skipping.", runId);
@@ -385,21 +385,15 @@ public sealed class RunExecutor(
             // The body is stored in its ORIGINAL key order (as the API returned it). ResponseHash stays the
             // key-sorted canonical hash (order-insensitive — the default compare); ResponseOrderedHash is
             // the original-order hash used by strict-order compares.
-            var canonical = ResponseCanonicalizer.Process(body, []);
-            var original = ResponseCanonicalizer.ProcessOrdered(body, []);
-            return new DomainEntities.RunResponse
-            {
-                RunId = runId,
-                RequestId = request.RequestId,
-                StatusCode = (int)response.StatusCode,
-                DurationMs = (int)Math.Min(stopwatch.ElapsedMilliseconds, int.MaxValue),
-                ResponseHash = canonical.Hash,
-                ResponseOrderedHash = original.Hash,
-                ResponseJson = original.Canonical,
-                ResponseHeaders = SerializeHeaders(response),
-                ResponseSize = Encoding.UTF8.GetByteCount(original.Canonical),
-                ErrorMessage = null,
-            };
+            return CaptureResponse(
+                runId,
+                request.RequestId,
+                (int)response.StatusCode,
+                body,
+                SerializeHeaders(response),
+                (int)Math.Min(stopwatch.ElapsedMilliseconds, int.MaxValue),
+                error: null
+            );
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -409,18 +403,66 @@ public sealed class RunExecutor(
         {
             // Network/timeout/invalid request → record the failure for this request and continue the run.
             stopwatch.Stop();
+            return CaptureResponse(
+                runId,
+                request.RequestId,
+                statusCode: null,
+                body: null,
+                headersJson: null,
+                (int)Math.Min(stopwatch.ElapsedMilliseconds, int.MaxValue),
+                ex.Message
+            );
+        }
+    }
+
+    /// <summary>
+    /// Turns one executed call into a stored response — the single place the storage pipeline lives, used
+    /// by the server executor AND by responses an Execution Agent sends back, so both store identically.
+    /// A response (<paramref name="statusCode"/> set, no <paramref name="error"/>) is kept FULL in its original
+    /// key order; ResponseHash = key-sorted canonical hash (order-insensitive compares), ResponseOrderedHash =
+    /// original-order hash (strict-order compares). Ignore / extract rules are applied at compare time, not
+    /// here, so the hash stays a pure identity check. A failed call (error / no status) stores only the error.
+    /// </summary>
+    internal static DomainEntities.RunResponse CaptureResponse(
+        long runId,
+        long requestId,
+        int? statusCode,
+        string? body,
+        string? headersJson,
+        int durationMs,
+        string? error
+    )
+    {
+        if (error is not null || statusCode is null)
+        {
             return new DomainEntities.RunResponse
             {
                 RunId = runId,
-                RequestId = request.RequestId,
+                RequestId = requestId,
                 StatusCode = null,
-                DurationMs = (int)Math.Min(stopwatch.ElapsedMilliseconds, int.MaxValue),
+                DurationMs = durationMs,
                 ResponseHash = null,
                 ResponseJson = null,
                 ResponseSize = null,
-                ErrorMessage = Truncate(ex.Message, 2000),
+                ErrorMessage = Truncate(string.IsNullOrWhiteSpace(error) ? "No response." : error, 2000),
             };
         }
+
+        var canonical = ResponseCanonicalizer.Process(body ?? string.Empty, []);
+        var original = ResponseCanonicalizer.ProcessOrdered(body ?? string.Empty, []);
+        return new DomainEntities.RunResponse
+        {
+            RunId = runId,
+            RequestId = requestId,
+            StatusCode = statusCode,
+            DurationMs = durationMs,
+            ResponseHash = canonical.Hash,
+            ResponseOrderedHash = original.Hash,
+            ResponseJson = original.Canonical,
+            ResponseHeaders = headersJson,
+            ResponseSize = Encoding.UTF8.GetByteCount(original.Canonical),
+            ErrorMessage = null,
+        };
     }
 
     /// <summary>
@@ -428,7 +470,7 @@ public sealed class RunExecutor(
     /// marks a language header, that header's value is replaced by the run's language; its key is
     /// returned so request-level headers can't override it. Otherwise the key is null.
     /// </summary>
-    private (Dictionary<string, string> Headers, string? LanguageHeaderKey) BuildEnvironmentHeaders(
+    internal (Dictionary<string, string> Headers, string? LanguageHeaderKey) BuildEnvironmentHeaders(
         DomainEntities.ProjectConfiguration configuration,
         RunExecutionInfo run
     )
@@ -501,7 +543,7 @@ public sealed class RunExecutor(
     // Path template placeholders like {vin} or {odometer} (no slash/brace inside).
     private static readonly Regex PathParameterPattern = new(@"\{([^{}/]+)\}", RegexOptions.Compiled);
 
-    private static string BuildUrl(string baseUrl, string endpoint, string? queryStringJson)
+    internal static string BuildUrl(string baseUrl, string endpoint, string? queryStringJson)
     {
         var path = string.IsNullOrEmpty(endpoint) ? string.Empty : (endpoint.StartsWith('/') ? endpoint : "/" + endpoint);
 
@@ -587,7 +629,7 @@ public sealed class RunExecutor(
     private const string MissingPathValue = "null";
 
     /// <summary>Parses a JSON object of string-ish values into a map; returns empty for null/invalid input.</summary>
-    private static Dictionary<string, string> ParseStringMap(string? json)
+    internal static Dictionary<string, string> ParseStringMap(string? json)
     {
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (string.IsNullOrWhiteSpace(json))

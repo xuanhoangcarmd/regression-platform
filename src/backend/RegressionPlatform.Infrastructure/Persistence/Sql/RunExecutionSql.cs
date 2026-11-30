@@ -96,6 +96,35 @@ internal static class RunExecutionSql
         + "WHERE Id = @Id AND ExecutorInstance = @Instance AND Status IN ('Failed', 'Completed') "
         + "  AND HeartbeatAt >= DATEADD(SECOND, -@StaleSeconds, SYSUTCDATETIME());";
 
+    /// <summary>
+    /// Runs an agent can take (column order matches AgentAvailableRun): every Pending / Queued run, plus Failed /
+    /// Cancelled runs of the last 14 days (to continue them). Newest first, at most 200.
+    /// </summary>
+    public const string AvailableAgentRuns =
+        "SELECT TOP 200 r.Id AS RunId, p.Code AS ProjectCode, r.Title, r.Sprint, r.Environment, r.Status, r.Language, "
+        + "(SELECT d.Name FROM Dataset d WHERE d.Id = r.DatasetId) AS DatasetName, r.CreatedDate, "
+        + "(SELECT COUNT(1) FROM RunResponse rr WHERE rr.RunId = r.Id) AS StoredResponses "
+        + "FROM Run r INNER JOIN Project p ON p.Id = r.ProjectId "
+        + "WHERE r.Status IN ('Pending', 'Queued') "
+        + "   OR (r.Status IN ('Failed', 'Cancelled') AND r.CreatedDate >= DATEADD(DAY, -14, SYSUTCDATETIME())) "
+        + "ORDER BY r.Id DESC;";
+
+    /// <summary>
+    /// Agent claim → Running for the lease. Pending = start it here; Queued = take it before the server worker
+    /// (whose own claim then matches 0 rows); Failed / Cancelled = continue it (stored responses kept, the plan
+    /// only contains the missing requests). Keeps StartTime when continuing; clears the previous end / counts.
+    /// </summary>
+    public const string ClaimForAgent =
+        "UPDATE Run SET Status = 'Running', "
+        + "StartTime = CASE WHEN Status IN ('Failed', 'Cancelled') THEN ISNULL(StartTime, @StartTime) ELSE @StartTime END, "
+        + "EndTime = NULL, PassCount = NULL, WarningCount = NULL, FailedCount = NULL, "
+        + "ExecutorInstance = @Instance, HeartbeatAt = SYSUTCDATETIME() "
+        + "WHERE Id = @Id AND Status IN ('Pending', 'Queued', 'Failed', 'Cancelled');";
+
+    /// <summary>Planned request total of an agent run (progress denominator), set when the agent takes the plan.</summary>
+    public const string SetPlannedTotal =
+        "UPDATE Run SET TotalRequest = @Total WHERE Id = @Id AND Status = 'Running' AND ExecutorInstance = @Instance;";
+
     /// <summary>Request ids that already have a stored response in the run (skipped when continuing).</summary>
     public const string StoredRequestIds = "SELECT RequestId FROM RunResponse WHERE RunId = @RunId;";
 

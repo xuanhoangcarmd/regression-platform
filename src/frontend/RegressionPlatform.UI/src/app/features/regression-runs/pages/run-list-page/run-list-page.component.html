@@ -215,7 +215,7 @@
     </ng-template>
 
     <ng-template appCell="status" let-row>
-      <app-status-badge [label]="asRun(row).status" [tone]="statusTone(asRun(row).status)" />
+      <app-status-badge [label]="runStatusLabel(asRun(row))" [tone]="statusTone(asRun(row).status)" />
     </ng-template>
 
     <ng-template appCell="totalRequest" let-row>

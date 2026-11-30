@@ -25,6 +25,8 @@ export interface IApiRunStatistic {
 
 /** Full detail of a run (Summary tab). */
 export interface IRunDetail {
+  /** "name@machine" of the Execution Agent running it; null when not agent-owned. */
+  agentName?: string | null;
   id: number;
   title: string;
   /** Sprint the run belongs to; null only for runs created before Sprint existed. */
@@ -143,6 +145,8 @@ export interface IRunEdit {
  * final counts + duration are populated. Merged into the matching {@link IRun} row.
  */
 export interface IRunProgress {
+  /** "name@machine" of the Execution Agent running it; null when not agent-owned. */
+  agentName?: string | null;
   id: number;
   status: RunStatus;
   totalRequest: number | null;
@@ -156,6 +160,8 @@ export interface IRunProgress {
 
 /** A regression run row. */
 export interface IRun {
+  /** "name@machine" of the Execution Agent running it; null when not agent-owned. */
+  agentName?: string | null;
   id: number;
   title: string;
   /** Sprint the run belongs to; null only for runs created before Sprint existed. */

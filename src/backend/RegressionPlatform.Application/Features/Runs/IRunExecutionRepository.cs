@@ -38,6 +38,29 @@ public interface IRunExecutionRepository
     /// </summary>
     Task<HeartbeatResult> HeartbeatAsync(long runId, TimeSpan staleAfter, CancellationToken cancellationToken);
 
+    // ---- Execution Agent (owner = the agent's lease instead of this server instance) ----
+
+    /// <summary>Runs an Execution Agent can take: Pending / Queued, plus recent Failed / Cancelled (continue).</summary>
+    Task<IReadOnlyList<Agent.Contracts.AgentAvailableRun>> GetAvailableAgentRunsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Atomically claims a run for <paramref name="lease"/> (Pending / Queued / Failed / Cancelled → Running, owner +
+    /// first heartbeat). False when the run is Running or Completed.
+    /// </summary>
+    Task<bool> TryClaimForAgentAsync(long runId, string lease, DateTime startTime, CancellationToken cancellationToken);
+
+    /// <summary>Records the planned request total (for progress) while <paramref name="lease"/> owns the Running run.</summary>
+    Task<bool> SetPlannedTotalAsync(long runId, string lease, int total, CancellationToken cancellationToken);
+
+    /// <summary>Same as <see cref="InsertResponseAsync(DomainEntities.RunResponse, CancellationToken)"/> for an explicit owner.</summary>
+    Task<ResponseInsertResult> InsertResponseAsync(DomainEntities.RunResponse response, string owner, CancellationToken cancellationToken);
+
+    /// <summary>Same as <see cref="HeartbeatAsync(long, TimeSpan, CancellationToken)"/> for an explicit owner.</summary>
+    Task<HeartbeatResult> HeartbeatAsync(long runId, TimeSpan staleAfter, string owner, CancellationToken cancellationToken);
+
+    /// <summary>Finalizes the run if <paramref name="owner"/> still owns it while Running; false otherwise.</summary>
+    Task<bool> CompleteOwnedRunAsync(long runId, string status, DateTime endTime, string owner, CancellationToken cancellationToken);
+
     /// <summary>Request ids that already have a stored response in the run (skipped when continuing).</summary>
     Task<IReadOnlySet<long>> GetStoredRequestIdsAsync(long runId, CancellationToken cancellationToken);
 

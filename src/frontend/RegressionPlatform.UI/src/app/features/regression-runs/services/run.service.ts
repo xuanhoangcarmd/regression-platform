@@ -334,6 +334,14 @@ export function displayRunId(id: number): string {
  * and the backend status filter), but it reads better as 'Success' for an API response — so only the
  * shown text is mapped. Other statuses are shown as-is.
  */
+/** Status text for a run; one an Execution Agent is executing shows where it runs ("Running · qc-lan@PC-123"). */
+export function runStatusLabel(run: { status: string; agentName?: string | null }): string {
+  if (run.status === 'Running' && run.agentName) {
+    return `Running · ${run.agentName}`;
+  }
+  return run.status;
+}
+
 export function resultStatusLabel(status: string): string {
   return status === 'Passed' ? 'Success' : status;
 }

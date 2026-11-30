@@ -1,3 +1,4 @@
+using RegressionPlatform.API.Agent;
 using RegressionPlatform.API.Mcp;
 using RegressionPlatform.API.Middleware;
 using RegressionPlatform.Application;
@@ -50,6 +51,8 @@ builder.Services.AddInfrastructure(builder.Configuration);
 // reports by chat. Tools call the same MediatR commands as the controllers. Stateless HTTP transport, so
 // it works behind a load balancer without sticky sessions. Guarded by McpAccessMiddleware (Mcp:ApiKey).
 builder.Services.Configure<McpOptions>(builder.Configuration.GetSection(McpOptions.SectionName));
+// Execution Agent API (/api/agent): token + minimum-version gate (Agent:Tokens, Agent:MinVersion).
+builder.Services.Configure<AgentOptions>(builder.Configuration.GetSection(AgentOptions.SectionName));
 var mcpOptions = builder.Configuration.GetSection(McpOptions.SectionName).Get<McpOptions>() ?? new McpOptions();
 if (mcpOptions.Enabled)
 {
@@ -81,6 +84,10 @@ else
 }
 
 app.UseCors(DevCorsPolicy);
+app.UseWhen(
+    context => context.Request.Path.StartsWithSegments("/api/agent"),
+    agent => agent.UseMiddleware<AgentAccessMiddleware>()
+);
 app.MapControllers();
 if (mcpOptions.Enabled)
 {
