@@ -278,6 +278,20 @@ export function displayRunId(id: number): string {
  * and the backend status filter), but it reads better as 'Success' for an API response — so only the
  * shown text is mapped. Other statuses are shown as-is.
  */
+/**
+ * Status text for a run: an agent-environment run that is Queued is "Waiting for agent", and one an
+ * Execution Agent is executing shows where it runs ("Running · qc-lan@PC-123").
+ */
+export function runStatusLabel(run: { status: string; executionMode?: string; agentName?: string | null }): string {
+  if (run.status === 'Queued' && run.executionMode === 'Agent') {
+    return 'Waiting for agent';
+  }
+  if (run.status === 'Running' && run.agentName) {
+    return `Running · ${run.agentName}`;
+  }
+  return run.status;
+}
+
 export function resultStatusLabel(status: string): string {
   return status === 'Passed' ? 'Success' : status;
 }

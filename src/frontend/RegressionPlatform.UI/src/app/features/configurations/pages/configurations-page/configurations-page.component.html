@@ -43,6 +43,32 @@
       />
     </div>
 
+    <!-- Execution mode -->
+    <div class="flex flex-col gap-1.5">
+      <span class="text-body-sm font-medium text-on-surface">Executed by</span>
+      <div class="flex flex-wrap gap-2">
+        @for (mode of executionModes; track mode.value) {
+          <button
+            type="button"
+            class="flex items-center gap-1.5 rounded-lg border border-solid px-3 py-1.5 text-body-sm transition-colors"
+            [class.border-primary]="form.controls.executionMode.value === mode.value"
+            [class.bg-surface-container-low]="form.controls.executionMode.value === mode.value"
+            [class.font-medium]="form.controls.executionMode.value === mode.value"
+            [class.border-outline-variant]="form.controls.executionMode.value !== mode.value"
+            (click)="form.controls.executionMode.setValue(mode.value); form.markAsDirty()"
+          >
+            <mat-icon class="text-[18px]">{{ mode.value === 'Agent' ? 'computer' : 'dns' }}</mat-icon>
+            {{ mode.label }}
+          </button>
+        }
+      </div>
+      @for (mode of executionModes; track mode.value) {
+        @if (form.controls.executionMode.value === mode.value) {
+          <span class="text-label-xs font-label-xs text-secondary">{{ mode.hint }}</span>
+        }
+      }
+    </div>
+
     <!-- Header configuration -->
     <div class="flex flex-col gap-3">
       <span class="font-title-sm text-title-sm text-on-surface">Header Configuration</span>

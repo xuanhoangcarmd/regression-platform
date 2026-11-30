@@ -23,7 +23,7 @@ import {
 
 import { IRun, IRunCreate, IRunEdit, IRunMetrics, RunStatus, RunStatusFilter } from '../../models/run.model';
 import { RunExportService } from '../../services/run-export.service';
-import { RunService, displayRunId, formatDuration } from '../../services/run.service';
+import { RunService, displayRunId, formatDuration, runStatusLabel } from '../../services/run.service';
 import { RunCreateModalComponent } from '../modals/run-create-modal/run-create-modal.component';
 
 /** Runs list: regression run executions for the active project. */
@@ -61,6 +61,7 @@ export class RunListPageComponent {
   protected readonly pageSize = this.service.pageSize;
   protected readonly datasetOptions = this.service.datasetOptions;
   protected readonly latestSprint = this.service.latestSprint;
+  protected readonly runStatusLabel = runStatusLabel;
   protected readonly environmentOptions = this.service.environmentOptions;
   protected readonly sprintOptions = this.service.sprintOptions;
   protected readonly apiFilterOptions = this.service.apiFilterOptions;

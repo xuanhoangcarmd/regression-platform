@@ -24,7 +24,14 @@ export interface IApiRunStatistic {
 }
 
 /** Full detail of a run (Summary tab). */
+/** Who executes an environment's runs. */
+export type ExecutionMode = 'Server' | 'Agent';
+
 export interface IRunDetail {
+  /** Who executes the run's environment: 'Server' or 'Agent' (a Queued agent run is waiting for an agent). */
+  executionMode?: ExecutionMode;
+  /** "name@machine" of the Execution Agent running it; null when not agent-owned. */
+  agentName?: string | null;
   id: number;
   title: string;
   /** Sprint the run belongs to; null only for runs created before Sprint existed. */
@@ -143,6 +150,10 @@ export interface IRunEdit {
  * final counts + duration are populated. Merged into the matching {@link IRun} row.
  */
 export interface IRunProgress {
+  /** Who executes the run's environment: 'Server' or 'Agent' (a Queued agent run is waiting for an agent). */
+  executionMode?: ExecutionMode;
+  /** "name@machine" of the Execution Agent running it; null when not agent-owned. */
+  agentName?: string | null;
   id: number;
   status: RunStatus;
   totalRequest: number | null;
@@ -156,6 +167,10 @@ export interface IRunProgress {
 
 /** A regression run row. */
 export interface IRun {
+  /** Who executes the run's environment: 'Server' or 'Agent' (a Queued agent run is waiting for an agent). */
+  executionMode?: ExecutionMode;
+  /** "name@machine" of the Execution Agent running it; null when not agent-owned. */
+  agentName?: string | null;
   id: number;
   title: string;
   /** Sprint the run belongs to; null only for runs created before Sprint existed. */
