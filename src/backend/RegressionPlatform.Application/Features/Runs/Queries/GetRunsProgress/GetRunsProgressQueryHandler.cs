@@ -42,13 +42,18 @@ public sealed class GetRunsProgressQueryHandler(
                     return row;
                 }
                 var progress = progressTracker.Get(row.Id);
-                return progress is { Total: > 0 } p
-                    ? row with
+                if (progress is { Total: > 0 } p)
+                {
+                    return row with
                     {
                         ExecutedRequest = p.Executed,
                         TotalRequest = p.Total,
                         ProgressPercent = (int)Math.Round((double)p.Executed / p.Total * 100),
-                    }
+                    };
+                }
+                // Agent-executed run: executed = stored responses, total = planned when the agent took the plan.
+                return row is { ExecutedRequest: int executed, TotalRequest: > 0 }
+                    ? row with { ProgressPercent = (int)Math.Round(Math.Min(100d, (double)executed / row.TotalRequest!.Value * 100)) }
                     : row;
             })
             .ToList();

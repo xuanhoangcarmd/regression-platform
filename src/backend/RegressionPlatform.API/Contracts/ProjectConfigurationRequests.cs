@@ -7,8 +7,12 @@ namespace RegressionPlatform.API.Contracts;
 /// </summary>
 public sealed record SaveConfigurationHeaderRequest(string Key, string? Value, bool IsSecret, bool ValueProvided, bool IsLanguage = false);
 
-/// <summary>Request body for saving one environment's configuration (environment + code come from the route).</summary>
+/// <summary>
+/// Request body for saving one environment's configuration (environment + code come from the route).
+/// <c>ExecutionMode</c>: 'Server' (default) or 'Agent' (runs wait for an Execution Agent).
+/// </summary>
 public sealed record SaveEnvironmentConfigurationRequest(
     string? BaseUrl,
-    IReadOnlyList<SaveConfigurationHeaderRequest>? Headers
+    IReadOnlyList<SaveConfigurationHeaderRequest>? Headers,
+    string? ExecutionMode = null
 );

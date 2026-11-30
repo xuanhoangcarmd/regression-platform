@@ -35,5 +35,7 @@ public sealed record RunExecutionInfo(
     int MaxParallelApis,
     int MaxParallelRequestsPerApi,
     /// <summary>Language override for the configuration's language header; null = use the configured value.</summary>
-    string? Language
+    string? Language,
+    /// <summary>The environment's execution mode: 'Server' or 'Agent' (agent runs are never executed by the server).</summary>
+    string ExecutionMode = "Server"
 );

@@ -5,7 +5,8 @@ internal static class RunExecutionSql
 {
     public const string GetExecutionInfo =
         "SELECT Id, ProjectId, DatasetId, Environment, RequestLimitPerApi, "
-        + "MaxParallelApis, MaxParallelRequestsPerApi, Language FROM Run WHERE Id = @Id;";
+        + "MaxParallelApis, MaxParallelRequestsPerApi, Language, "
+        + RunSql.ExecutionModeOfRun + " AS ExecutionMode FROM Run WHERE Id = @Id;";
 
     public const string GetTargetApiIds = "SELECT ApiId FROM RunApi WHERE RunId = @RunId;";
 
@@ -96,6 +97,25 @@ internal static class RunExecutionSql
         + "WHERE Id = @Id AND ExecutorInstance = @Instance AND Status IN ('Failed', 'Completed') "
         + "  AND HeartbeatAt >= DATEADD(SECOND, -@StaleSeconds, SYSUTCDATETIME());";
 
+    /// <summary>Queued runs of Agent-mode environments (column order matches AgentWaitingRun).</summary>
+    public const string WaitingAgentRuns =
+        "SELECT r.Id AS RunId, p.Code AS ProjectCode, r.Title, r.Sprint, r.Environment, r.Language, "
+        + "(SELECT d.Name FROM Dataset d WHERE d.Id = r.DatasetId) AS DatasetName, r.CreatedDate "
+        + "FROM Run r "
+        + "INNER JOIN Project p ON p.Id = r.ProjectId "
+        + "INNER JOIN ProjectConfiguration pc ON pc.ProjectId = r.ProjectId AND pc.Environment = r.Environment "
+        + "WHERE r.Status = 'Queued' AND pc.ExecutionMode = 'Agent' ORDER BY r.Id;";
+
+    /// <summary>Agent claim: Queued → Running for the lease, only for an Agent-mode environment.</summary>
+    public const string ClaimForAgent =
+        "UPDATE Run SET Status = 'Running', StartTime = ISNULL(StartTime, @StartTime), ExecutorInstance = @Instance, "
+        + "HeartbeatAt = SYSUTCDATETIME() "
+        + "WHERE Id = @Id AND Status = 'Queued' AND " + RunSql.ExecutionModeOfRun + " = 'Agent';";
+
+    /// <summary>Planned request total of an agent run (progress denominator), set when the agent takes the plan.</summary>
+    public const string SetPlannedTotal =
+        "UPDATE Run SET TotalRequest = @Total WHERE Id = @Id AND Status = 'Running' AND ExecutorInstance = @Instance;";
+
     /// <summary>Request ids that already have a stored response in the run (skipped when continuing).</summary>
     public const string StoredRequestIds = "SELECT RequestId FROM RunResponse WHERE RunId = @RunId;";
 
@@ -132,5 +152,6 @@ internal static class RunExecutionSql
     /// </summary>
     public const string GetQueuedRunIds =
         "SELECT Id FROM Run WHERE Status = 'Queued' "
-        + "AND (ExecutorInstance IS NULL OR LEFT(ExecutorInstance, LEN(@NodePrefix)) = @NodePrefix) ORDER BY Id;";
+        + "AND (ExecutorInstance IS NULL OR LEFT(ExecutorInstance, LEN(@NodePrefix)) = @NodePrefix) "
+        + "AND " + RunSql.ExecutionModeOfRun + " <> 'Agent' ORDER BY Id;";
 }

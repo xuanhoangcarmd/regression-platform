@@ -11,6 +11,8 @@ public class ProjectConfiguration
     public int ProjectId { get; set; }
     public string Environment { get; set; } = string.Empty;
     public string? BaseUrl { get; set; }
+    /// <summary>'Server' (default) or 'Agent' — who executes this environment's runs.</summary>
+    public string ExecutionMode { get; set; } = "Server";
     public bool IsActive { get; set; } = true;
     public DateTime CreatedDate { get; set; }
     public DateTime? UpdatedDate { get; set; }

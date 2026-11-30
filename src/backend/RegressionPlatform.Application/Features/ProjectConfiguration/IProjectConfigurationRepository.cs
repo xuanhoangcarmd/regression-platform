@@ -22,6 +22,7 @@ public interface IProjectConfigurationRepository
         int projectId,
         string environment,
         string? baseUrl,
+        string executionMode,
         IReadOnlyList<DomainEntities.ProjectConfigurationHeader> headers,
         CancellationToken cancellationToken
     );

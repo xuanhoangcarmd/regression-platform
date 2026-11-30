@@ -48,7 +48,12 @@ public sealed class GetProjectConfigurationsQueryHandler(IProjectConfigurationRe
                     ))
                     .ToList();
 
-                return new EnvironmentConfigurationResponse(environment, configuration.BaseUrl, headers);
+                return new EnvironmentConfigurationResponse(
+                    environment,
+                    configuration.BaseUrl,
+                    headers,
+                    ExecutionModes.Normalize(configuration.ExecutionMode)
+                );
             })
             .ToList();
 

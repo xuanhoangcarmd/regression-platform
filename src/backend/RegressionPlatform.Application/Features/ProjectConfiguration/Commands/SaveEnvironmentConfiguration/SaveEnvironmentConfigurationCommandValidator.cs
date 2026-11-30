@@ -16,6 +16,10 @@ public sealed class SaveEnvironmentConfigurationCommandValidator : AbstractValid
 
         RuleFor(x => x.BaseUrl).MaximumLength(500);
 
+        RuleFor(x => x.ExecutionMode)
+            .Must(mode => string.IsNullOrWhiteSpace(mode) || ExecutionModes.All.Any(m => string.Equals(m, mode.Trim(), StringComparison.OrdinalIgnoreCase)))
+            .WithMessage($"Execution mode must be one of: {string.Join(", ", ExecutionModes.All)}.");
+
         RuleFor(x => x.Headers)
             .Must(headers => headers.Count(header => header.IsLanguage && !string.IsNullOrWhiteSpace(header.Key)) <= 1)
             .WithMessage("Only one header can be marked as the language header.");

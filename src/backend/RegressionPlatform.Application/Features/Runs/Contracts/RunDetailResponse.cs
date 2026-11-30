@@ -33,5 +33,9 @@ public sealed record RunDetailResponse(
     int ApiCount,
     IReadOnlyList<ApiRunStatistic> ApiStatistics,
     /// <summary>Language override; null = the configuration's language header value was used.</summary>
-    string? Language
+    string? Language,
+    /// <summary>'Server' or 'Agent' (a Queued agent run = "Waiting for agent").</summary>
+    string ExecutionMode = "Server",
+    /// <summary>"name@machine" of the Execution Agent running it; null when not agent-owned.</summary>
+    string? AgentName = null
 );

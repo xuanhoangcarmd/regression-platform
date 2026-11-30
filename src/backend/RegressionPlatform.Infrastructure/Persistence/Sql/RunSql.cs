@@ -3,12 +3,27 @@ namespace RegressionPlatform.Infrastructure.Persistence.Sql;
 /// <summary>Parameterized SQL for regression runs (Run + RunApi).</summary>
 internal static class RunSql
 {
+    /// <summary>The run's environment execution mode ('Server' when the environment has no configuration).</summary>
+    internal const string ExecutionModeOfRun =
+        "ISNULL((SELECT pc.ExecutionMode FROM ProjectConfiguration pc "
+        + "WHERE pc.ProjectId = Run.ProjectId AND pc.Environment = Run.Environment), 'Server')";
+
+    /// <summary>"name@machine" of the Execution Agent that owns the run (ExecutorInstance "agent:name@machine|id"); else NULL.</summary>
+    private const string AgentNameOfRun =
+        "CASE WHEN Run.ExecutorInstance LIKE 'agent:%' "
+        + "THEN SUBSTRING(Run.ExecutorInstance, 7, CHARINDEX('|', Run.ExecutorInstance + '|') - 7) END";
+
+    /// <summary>Executed requests of an agent-run in progress (stored responses); NULL otherwise (the server tracks it in memory).</summary>
+    private const string AgentExecutedOfRun =
+        "CASE WHEN Run.Status = 'Running' AND Run.ExecutorInstance LIKE 'agent:%' "
+        + "THEN (SELECT COUNT(1) FROM RunResponse rr WHERE rr.RunId = Run.Id) END";
+
     // NOTE: column order must match the RunResponse record's constructor (Dapper binds positionally).
     // ExecutedRequest + ProgressPercent are tracked in memory (not stored); the query handler fills
     // them for running runs — selected here as NULL so the result shape matches the record.
     private const string Columns =
         "Id, Title, Description, Environment, RunType, Status, RequestLimitPerApi, TotalRequest, "
-        + "CAST(NULL AS INT) AS ExecutedRequest, "
+        + AgentExecutedOfRun + " AS ExecutedRequest, "
         + "PassCount, WarningCount, FailedCount, DurationMs, CreatedDate, "
         + "CAST(NULL AS INT) AS ProgressPercent, "
         // HasCompare: this run is used as baseline/current in a compare (job or result) → not deletable.
@@ -23,7 +38,9 @@ internal static class RunSql
         + "(SELECT TOP 1 h.HeaderValue FROM ProjectConfiguration pc "
         + " INNER JOIN ProjectConfigurationHeader h ON h.ConfigurationId = pc.Id "
         + " WHERE pc.ProjectId = Run.ProjectId AND pc.Environment = Run.Environment "
-        + "   AND h.IsLanguage = 1 AND h.IsSecret = 0) AS ConfiguredLanguage";
+        + "   AND h.IsLanguage = 1 AND h.IsSecret = 0) AS ConfiguredLanguage, "
+        + ExecutionModeOfRun + " AS ExecutionMode, "
+        + AgentNameOfRun + " AS AgentName";
 
     public const string GetByProject =
         $"SELECT {Columns} FROM Run WHERE ProjectId = @ProjectId ORDER BY CreatedDate DESC, Id DESC;";
@@ -50,8 +67,9 @@ internal static class RunSql
     // the RunProgressResponse record (Dapper binds positionally). ExecutedRequest + ProgressPercent
     // are tracked in memory (selected as NULL); the query handler fills them for running runs.
     public const string GetProgressByIds =
-        "SELECT Id, Status, TotalRequest, CAST(NULL AS INT) AS ExecutedRequest, "
-        + "PassCount, WarningCount, FailedCount, DurationMs, CAST(NULL AS INT) AS ProgressPercent "
+        "SELECT Id, Status, TotalRequest, " + AgentExecutedOfRun + " AS ExecutedRequest, "
+        + "PassCount, WarningCount, FailedCount, DurationMs, CAST(NULL AS INT) AS ProgressPercent, "
+        + ExecutionModeOfRun + " AS ExecutionMode, " + AgentNameOfRun + " AS AgentName "
         + "FROM Run WHERE ProjectId = @ProjectId AND Id IN @Ids;";
 
     public const string GetEntityById =

@@ -50,6 +50,7 @@ public sealed class ProjectConfigurationRepository(IDbConnectionFactory connecti
         int projectId,
         string environment,
         string? baseUrl,
+        string executionMode,
         IReadOnlyList<DomainEntities.ProjectConfigurationHeader> headers,
         CancellationToken cancellationToken
     )
@@ -73,7 +74,7 @@ public sealed class ProjectConfigurationRepository(IDbConnectionFactory connecti
             configurationId = await connection.ExecuteScalarAsync<int>(
                 new CommandDefinition(
                     ProjectConfigurationSql.InsertConfiguration,
-                    new { ProjectId = projectId, Environment = environment, BaseUrl = baseUrl },
+                    new { ProjectId = projectId, Environment = environment, BaseUrl = baseUrl, ExecutionMode = executionMode },
                     transaction,
                     cancellationToken: cancellationToken
                 )
@@ -84,7 +85,7 @@ public sealed class ProjectConfigurationRepository(IDbConnectionFactory connecti
             await connection.ExecuteAsync(
                 new CommandDefinition(
                     ProjectConfigurationSql.UpdateConfiguration,
-                    new { Id = configurationId.Value, BaseUrl = baseUrl },
+                    new { Id = configurationId.Value, BaseUrl = baseUrl, ExecutionMode = executionMode },
                     transaction,
                     cancellationToken: cancellationToken
                 )

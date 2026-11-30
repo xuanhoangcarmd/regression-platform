@@ -260,6 +260,7 @@ Per-project, per-environment configuration: the Base URL for an environment.
 | `ProjectId` | `int` | FK → `Project` (`FK_ProjectConfiguration_Project`, ON DELETE CASCADE) |
 | `Environment` | `varchar(20)` | NOT NULL; `CK_ProjectConfiguration_Environment` IN (`DEV`, `STG`, `PROD`) |
 | `BaseUrl` | `nvarchar(500)` | NULL |
+| `ExecutionMode` | `varchar(10)` | NOT NULL DEFAULT `'Server'` (`DF_ProjectConfiguration_ExecutionMode`); `CK_ProjectConfiguration_ExecutionMode` IN (`Server`, `Agent`). `Agent` = runs of this environment are executed by an Execution Agent, not the server worker (`20261130_AddRemoteExecutionAgent.sql`) |
 | `IsActive` | `bit` | DEFAULT 1 |
 | `CreatedDate` | `datetime2` | DEFAULT `getutcdate()` |
 | `UpdatedDate` | `datetime2` | NULL |

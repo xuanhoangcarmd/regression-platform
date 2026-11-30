@@ -37,7 +37,7 @@ public sealed class ProjectConfigurationsController(ISender sender) : ApiControl
 
         return HandleResult(
             await sender.Send(
-                new SaveEnvironmentConfigurationCommand(code, environment, body.BaseUrl, headers),
+                new SaveEnvironmentConfigurationCommand(code, environment, body.BaseUrl, headers, body.ExecutionMode),
                 cancellationToken
             )
         );

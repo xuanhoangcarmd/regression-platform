@@ -64,7 +64,14 @@ public sealed class RunExecutionRepository(IDbConnectionFactory connectionFactor
             .ToList();
     }
 
-    public async Task<ResponseInsertResult> InsertResponseAsync(DomainEntities.RunResponse response, CancellationToken cancellationToken)
+    public Task<ResponseInsertResult> InsertResponseAsync(DomainEntities.RunResponse response, CancellationToken cancellationToken) =>
+        InsertResponseAsync(response, executorIdentity.InstanceId, cancellationToken);
+
+    public async Task<ResponseInsertResult> InsertResponseAsync(
+        DomainEntities.RunResponse response,
+        string owner,
+        CancellationToken cancellationToken
+    )
     {
         using var connection = connectionFactory.CreateConnection();
         var outcome = await connection.ExecuteScalarAsync<int>(
@@ -82,7 +89,7 @@ public sealed class RunExecutionRepository(IDbConnectionFactory connectionFactor
                     response.ResponseHeaders,
                     response.ResponseSize,
                     response.ErrorMessage,
-                    Instance = executorIdentity.InstanceId,
+                    Instance = owner,
                 },
                 cancellationToken: cancellationToken
             )
@@ -95,13 +102,16 @@ public sealed class RunExecutionRepository(IDbConnectionFactory connectionFactor
         };
     }
 
-    public async Task<HeartbeatResult> HeartbeatAsync(long runId, TimeSpan staleAfter, CancellationToken cancellationToken)
+    public Task<HeartbeatResult> HeartbeatAsync(long runId, TimeSpan staleAfter, CancellationToken cancellationToken) =>
+        HeartbeatAsync(runId, staleAfter, executorIdentity.InstanceId, cancellationToken);
+
+    public async Task<HeartbeatResult> HeartbeatAsync(long runId, TimeSpan staleAfter, string owner, CancellationToken cancellationToken)
     {
         using var connection = connectionFactory.CreateConnection();
         var beat = await connection.ExecuteAsync(
             new CommandDefinition(
                 RunExecutionSql.Heartbeat,
-                new { Id = runId, Instance = executorIdentity.InstanceId },
+                new { Id = runId, Instance = owner },
                 cancellationToken: cancellationToken
             )
         );
@@ -113,7 +123,7 @@ public sealed class RunExecutionRepository(IDbConnectionFactory connectionFactor
         var reclaimed = await connection.ExecuteAsync(
             new CommandDefinition(
                 RunExecutionSql.Reclaim,
-                new { Id = runId, Instance = executorIdentity.InstanceId, StaleSeconds = (int)staleAfter.TotalSeconds },
+                new { Id = runId, Instance = owner, StaleSeconds = (int)staleAfter.TotalSeconds },
                 cancellationToken: cancellationToken
             )
         );
@@ -217,16 +227,63 @@ public sealed class RunExecutionRepository(IDbConnectionFactory connectionFactor
         return ids.ToList();
     }
 
-    public async Task CompleteRunAsync(long runId, string status, DateTime endTime, CancellationToken cancellationToken)
+    public Task CompleteRunAsync(long runId, string status, DateTime endTime, CancellationToken cancellationToken) =>
+        CompleteOwnedRunAsync(runId, status, endTime, executorIdentity.InstanceId, cancellationToken);
+
+    public async Task<bool> CompleteOwnedRunAsync(
+        long runId,
+        string status,
+        DateTime endTime,
+        string owner,
+        CancellationToken cancellationToken
+    )
     {
         using var connection = connectionFactory.CreateConnection();
-        await connection.ExecuteAsync(
+        var rows = await connection.ExecuteAsync(
             new CommandDefinition(
                 RunExecutionSql.Complete,
-                new { Id = runId, Status = status, EndTime = endTime, Instance = executorIdentity.InstanceId },
+                new { Id = runId, Status = status, EndTime = endTime, Instance = owner },
                 commandTimeout: 120,
                 cancellationToken: cancellationToken
             )
         );
+        return rows > 0;
+    }
+
+    public async Task<IReadOnlyList<Application.Features.Agent.Contracts.AgentWaitingRun>> GetWaitingAgentRunsAsync(
+        CancellationToken cancellationToken
+    )
+    {
+        using var connection = connectionFactory.CreateConnection();
+        var runs = await connection.QueryAsync<Application.Features.Agent.Contracts.AgentWaitingRun>(
+            new CommandDefinition(RunExecutionSql.WaitingAgentRuns, cancellationToken: cancellationToken)
+        );
+        return runs.ToList();
+    }
+
+    public async Task<bool> TryClaimForAgentAsync(long runId, string lease, DateTime startTime, CancellationToken cancellationToken)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        var rows = await connection.ExecuteAsync(
+            new CommandDefinition(
+                RunExecutionSql.ClaimForAgent,
+                new { Id = runId, Instance = lease, StartTime = startTime },
+                cancellationToken: cancellationToken
+            )
+        );
+        return rows > 0;
+    }
+
+    public async Task<bool> SetPlannedTotalAsync(long runId, string lease, int total, CancellationToken cancellationToken)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        var rows = await connection.ExecuteAsync(
+            new CommandDefinition(
+                RunExecutionSql.SetPlannedTotal,
+                new { Id = runId, Instance = lease, Total = total },
+                cancellationToken: cancellationToken
+            )
+        );
+        return rows > 0;
     }
 }

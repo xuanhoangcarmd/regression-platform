@@ -35,13 +35,18 @@ public sealed class GetRunsQueryHandler(
                 var progress = progressTracker.Get(run.Id);
                 // During execution the total lives in the tracker (DB TotalRequest is set only on completion),
                 // so surface executed/total and the percentage from memory.
-                return progress is { Total: > 0 } p
-                    ? run with
+                if (progress is { Total: > 0 } p)
+                {
+                    return run with
                     {
                         ExecutedRequest = p.Executed,
                         TotalRequest = p.Total,
                         ProgressPercent = (int)Math.Round((double)p.Executed / p.Total * 100),
-                    }
+                    };
+                }
+                // Agent-executed run: executed = stored responses, total = planned when the agent took the plan.
+                return run is { ExecutedRequest: int executed, TotalRequest: > 0 }
+                    ? run with { ProgressPercent = (int)Math.Round(Math.Min(100d, (double)executed / run.TotalRequest!.Value * 100)) }
                     : run;
             })
             .ToList();
