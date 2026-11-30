@@ -17,13 +17,9 @@ export interface IHeaderState {
   editing: boolean;
 }
 
-/** Who executes the environment's runs: the platform server, or an Execution Agent on an allowed machine. */
-export type ExecutionMode = 'Server' | 'Agent';
-
 export interface IEnvironmentState {
   baseUrl: string;
   headers: IHeaderState[];
-  executionMode: ExecutionMode;
 }
 
 export type EnvironmentStateMap = Record<EnvironmentKey, IEnvironmentState>;
@@ -46,7 +42,6 @@ export interface IEnvironmentConfigurationResponse {
   environment: EnvironmentKey;
   baseUrl: string | null;
   headers: IConfigurationHeaderResponse[];
-  executionMode?: ExecutionMode;
 }
 
 // ---------------------------------------------------------------------------
@@ -65,5 +60,4 @@ export interface ISaveConfigurationHeader {
 export interface ISaveEnvironmentConfiguration {
   baseUrl: string | null;
   headers: ISaveConfigurationHeader[];
-  executionMode: ExecutionMode;
 }

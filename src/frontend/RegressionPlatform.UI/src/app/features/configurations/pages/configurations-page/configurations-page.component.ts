@@ -18,7 +18,6 @@ import { controlErrorMessage } from '@shared/utils';
 import { ProjectConfigurationApiService } from '../../apis/project-configuration-api.service';
 import {
   EnvironmentKey,
-  ExecutionMode,
   EnvironmentStateMap,
   IEnvironmentConfigurationResponse,
   IEnvironmentState,
@@ -92,18 +91,7 @@ export class ConfigurationsPageComponent {
       Validators.pattern(ConfigurationsPageComponent.urlPattern),
     ]),
     headers: this.formBuilder.array<HeaderForm>([]),
-    executionMode: this.formBuilder.control<ExecutionMode>('Server'),
   });
-
-  /** Execution mode choices (Server = this platform calls the API; Agent = the desktop Execution Agent does). */
-  protected readonly executionModes: { value: ExecutionMode; label: string; hint: string }[] = [
-    { value: 'Server', label: 'Server', hint: 'The platform server calls this environment.' },
-    {
-      value: 'Agent',
-      label: 'Execution Agent',
-      hint: 'Runs wait for the Execution Agent app on a machine allowed to reach this environment (e.g. STG / LIVE blocking the server IP).',
-    },
-  ];
 
   protected readonly activeLabel = computed(() => this.tabs.find((tab) => tab.key === this.activeEnv())?.label ?? '');
 
@@ -228,7 +216,6 @@ export class ConfigurationsPageComponent {
   private loadForm(): void {
     const state = this.store()[this.activeEnv()];
     this.form.controls.baseUrl.setValue(state.baseUrl);
-    this.form.controls.executionMode.setValue(state.executionMode);
     this.form.setControl('headers', this.formBuilder.array(state.headers.map((header) => this.headerGroup(header))));
   }
 
@@ -237,7 +224,6 @@ export class ConfigurationsPageComponent {
     const value = this.form.getRawValue();
     const state: IEnvironmentState = {
       baseUrl: value.baseUrl,
-      executionMode: value.executionMode,
       headers: value.headers.map((header) => ({
         key: header.key,
         value: header.value,
@@ -254,7 +240,6 @@ export class ConfigurationsPageComponent {
   private buildPayload(state: IEnvironmentState): ISaveEnvironmentConfiguration {
     return {
       baseUrl: state.baseUrl.trim() || null,
-      executionMode: state.executionMode,
       headers: state.headers
         .filter((header) => header.key.trim().length > 0)
         .map((header) => {
@@ -285,7 +270,6 @@ export class ConfigurationsPageComponent {
     for (const configuration of configurations) {
       map[configuration.environment] = {
         baseUrl: configuration.baseUrl ?? '',
-        executionMode: configuration.executionMode === 'Agent' ? 'Agent' : 'Server',
         headers: configuration.headers.map((header) => ({
           key: header.key,
           value: header.isSecret ? '' : (header.value ?? ''),
@@ -335,9 +319,9 @@ export class ConfigurationsPageComponent {
 
   private static emptyState(): EnvironmentStateMap {
     return {
-      DEV: { baseUrl: '', headers: [], executionMode: 'Server' },
-      STG: { baseUrl: '', headers: [], executionMode: 'Server' },
-      PROD: { baseUrl: '', headers: [], executionMode: 'Server' },
+      DEV: { baseUrl: '', headers: [] },
+      STG: { baseUrl: '', headers: [] },
+      PROD: { baseUrl: '', headers: [] },
     };
   }
 }
