@@ -11,10 +11,11 @@
 ## Summary
 
 Some target environments (Staging, LIVE/PROD) block the platform server's network address but
-accept calls from company machines. This feature lets those environments be executed by an
-**Execution Agent**: a small desktop app a QC member runs on any company Windows machine. The
-platform still owns the run — it prepares exactly what to call, stores the results, shows status
-and blocks conflicting actions — while the agent only makes the calls from an allowed machine.
+accept calls from company machines. Every run can now be executed either by the server (Start on
+the web, as today) or by an **Execution Agent**: a small desktop app a QC member runs on any
+company Windows machine. Whoever starts the run executes it. The platform still owns the run — it
+prepares exactly what to call, stores the results, shows status and blocks conflicting actions —
+while the agent only makes the calls from an allowed machine.
 
 ---
 
@@ -22,13 +23,13 @@ and blocks conflicting actions — while the agent only makes the calls from an 
 
 ### Primary User Flow
 
-1. An admin marks an environment of a project (e.g. AAP · STG) as **executed by agent** in
-   Configurations.
-2. A QC member creates a run for that environment on the web and presses **Start**. The run shows
-   **Waiting for agent** instead of being executed by the server.
-3. On a company machine, the QC member opens the Execution Agent (one file, no installation),
+1. A QC member creates a run (e.g. AAP · STG) on the web. It is **Pending**.
+2. On a company machine, the QC member opens the Execution Agent (one file, no installation),
    enters the server address and their agent token once, then enters the **Run ID** (or picks it
-   from the list of runs waiting for an agent) and presses **Run**.
+   from the agent's run list) and presses **Run**. The agent starts the run itself — no Start on
+   the web is needed. (Pressing **Start** on the web instead runs it on the server, as today.)
+3. The run list in the agent shows Pending / Queued runs (to run) and recent Failed / Cancelled runs
+   (to **Continue** — only the requests without a response are executed).
 4. The agent asks the platform for the run's prepared requests, calls each one from that machine
    and sends the responses back in batches. The platform stores them exactly like server-executed
    responses.
@@ -41,13 +42,14 @@ and blocks conflicting actions — while the agent only makes the calls from an 
 
 | # | Given | When | Then |
 |---|-------|------|------|
-| 1 | AAP · STG is set to agent execution | a user starts a STG run | the run is **Waiting for agent**; the server does not call any API for it |
-| 2 | A DEV environment set to server execution | a user starts a DEV run | it runs on the server exactly as today |
-| 3 | A run waiting for agent | the agent claims it | the web shows **Running on <machine>**; Edit / Start / Re-run / Delete are blocked |
+| 1 | A Pending run | the agent presses Run | the agent starts and executes it; the server does not call any API for it |
+| 2 | A Pending run | a user presses Start on the web | it runs on the server exactly as today |
+| 3 | A run waiting in the server queue (Queued) | the agent takes it | the agent executes it; the server skips it when its turn comes |
+| 3b | A run taken by the agent | the web list / detail is open | it shows **Running · <agent>@<machine>**; Edit / Start / Re-run / Delete are blocked |
 | 4 | An agent is executing a run | the user presses **Stop** on the web | the run becomes Cancelled and the agent stops within one heartbeat (≤ 30 s) |
-| 5 | An agent is executing a run | the agent machine sleeps / loses network for over 2 minutes | the run is marked Failed; responses stored so far are kept; **Continue** re-queues it for an agent and only missing requests are executed |
+| 5 | An agent is executing a run | the agent machine sleeps / loses network for over 2 minutes | the run is marked Failed; responses stored so far are kept; **Continue** (web → server, or agent) executes only the missing requests |
 | 6 | The agent sent a batch but did not get the acknowledgement | it sends the same batch again | no duplicate responses are stored |
-| 7 | A run that is not waiting for an agent (e.g. DEV, Pending, Completed) | the agent tries to claim it | it is refused with a clear reason |
+| 7 | A Running or Completed run | the agent tries to take it | it is refused with a clear reason (Completed → use Re-run All on the web) |
 | 8 | The agent's version is older than the minimum the server requires | the user presses Run | the agent refuses and tells the user to download the new version |
 | 9 | A request with a missing or wrong agent token | any agent action | refused (unauthorized); nothing changes |
 | 10 | A PROD (LIVE) run | the user presses Run in the agent | the agent asks for an explicit confirmation showing the environment and request count before calling anything |
@@ -56,15 +58,16 @@ and blocks conflicting actions — while the agent only makes the calls from an 
 ### Edge Cases
 
 - **Two agents** try the same run: only the first claim wins; the second is refused.
-- **Server worker and agent**: a run of an agent environment is never picked up by the server
-  worker, also after a server restart.
-- **Configuration changed while waiting**: switching the environment back to server execution
-  does not move runs already waiting; they can be stopped and started again.
+- **Server worker and agent**: a run is executed by exactly one of them — whoever moves it to
+  Running first; the other is refused / skips it.
+- **Blocked environment started on the web by mistake**: the server executes it and every call
+  fails with a connection error; stop it and Continue / Re-run it from the agent.
 - **Large runs** (thousands of requests): the agent receives the plan without timeouts and sends
   responses in bounded batches; progress keeps moving.
 - **Very large response bodies**: stored the same way as server-executed responses.
 - **Agent closed mid-run**: same as a lost connection (scenario 5).
-- **Re-run All / Continue** on an agent-environment run: it goes back to **Waiting for agent**.
+- **Re-run All / Continue on the web** always use the server; **Continue in the agent** uses the agent.
+- **Continue of a run used in a compare** is refused (as on the web).
 - **Secrets**: header values marked secret in Configurations reach the agent only inside the plan,
   are used for the calls and are never written to the agent machine's disk or logs.
 
@@ -72,14 +75,14 @@ and blocks conflicting actions — while the agent only makes the calls from an 
 
 ## Functional Requirements *(mandatory)*
 
-**Execution mode**
+**Who executes a run**
 
-- **FR-1**: Each project environment configuration MUST have an execution mode: **Server**
-  (default, today's behavior) or **Agent**.
-- **FR-2**: Users with access to Configurations MUST be able to view and change the execution mode.
-- **FR-3**: Starting, re-running or continuing a run whose environment is in Agent mode MUST put it
-  in a waiting state (**Waiting for agent**) and MUST NOT be executed by the server worker,
-  including after a server restart.
+- **FR-1**: Every run, in every environment, MUST be executable by the server (Start / Re-run All /
+  Continue on the web, as today) or by an Execution Agent; there is no per-environment setting.
+- **FR-2**: The agent MUST be able to take a Pending run (start it), a Queued run (before the server
+  worker reaches it) and a Failed / Cancelled run (continue it).
+- **FR-3**: A run MUST be executed by only one executor: whoever moves it to Running first owns it;
+  the other is refused (agent) or skips it (server worker).
 
 **Agent access**
 
@@ -87,13 +90,14 @@ and blocks conflicting actions — while the agent only makes the calls from an 
   server, each with a display name (person or machine). Invalid / missing tokens are refused.
 - **FR-5**: The server MUST publish the minimum agent version; the agent MUST refuse to execute when
   it is older.
-- **FR-6**: The agent MUST be able to list the runs currently waiting for an agent (id, project,
-  title, sprint, environment, request count).
+- **FR-6**: The agent MUST be able to list the runs it can take: Pending / Queued, plus Failed /
+  Cancelled of the last 14 days (id, status, project, title, sprint, environment, responses already
+  stored).
 
 **Execution**
 
-- **FR-7**: Claiming a run MUST atomically move it from waiting to Running, record which agent
-  (name + machine) owns it, and refuse when the run is not waiting or already claimed.
+- **FR-7**: Taking a run MUST atomically move it to Running, record which agent (name + machine)
+  owns it, and refuse when the run is Running or Completed. Continuing keeps its stored responses.
 - **FR-8**: After claiming, the agent MUST be able to obtain the run's **plan**: for each request
   still without a stored response, the fully prepared call (method, full URL, headers including
   environment headers and the run's language, body), plus the run's parallelism. The agent MUST
@@ -112,8 +116,8 @@ and blocks conflicting actions — while the agent only makes the calls from an 
 
 **Web**
 
-- **FR-14**: The run list and detail MUST show **Waiting for agent** and **Running on <agent
-  name / machine>** states, and progress (executed / total) for agent-executed runs.
+- **FR-14**: The run list and detail MUST show **Running · <agent name>@<machine>** for
+  agent-executed runs, and their progress (executed / total).
 - **FR-15**: All actions blocked for a running run today MUST stay blocked for an agent-executed
   run; Stop MUST remain available.
 
@@ -135,8 +139,7 @@ and blocks conflicting actions — while the agent only makes the calls from an 
 
 | Entity | Maps to table | Notes |
 |--------|---------------|-------|
-| Environment configuration | `ProjectConfiguration` | gains **execution mode** (Server / Agent) |
-| Run | `Run` | `Status` gains the waiting-for-agent meaning (Queued + agent mode); `ExecutorInstance` holds the owning agent (name + machine); `HeartbeatAt` reused; total planned requests kept for progress |
+| Run | `Run` | `ExecutorInstance` holds the owning agent (name + machine); `HeartbeatAt` reused; `TotalRequest` set to the planned total for progress. No schema change |
 | Response | `RunResponse` | unchanged; agent responses stored like server ones |
 | Agent token | *(server configuration, not a table)* | name + secret; managed by the server admin |
 
@@ -151,16 +154,16 @@ and blocks conflicting actions — while the agent only makes the calls from an 
 - **SC-3**: A Stop pressed on the web halts agent calls within 30 seconds.
 - **SC-4**: An interrupted agent run can be finished with Continue without re-executing any request
   that already has a response.
-- **SC-5**: Zero runs of agent-mode environments are executed by the server worker.
+- **SC-5**: No run is ever executed by the server and an agent at the same time.
 - **SC-6**: The agent starts on a clean company Windows machine by copying one file.
 
 ---
 
 ## Scope
 
-**In scope**: execution mode per environment; agent token auth + minimum version; waiting-runs
-list, claim, plan, response batches, heartbeat, finish; web states and progress; the desktop agent
-app (step 2).
+**In scope**: agent token auth + minimum version; available-runs list, claim (start / take /
+continue), plan, response batches, heartbeat, finish; web state and progress; the desktop agent app
+(step 2).
 
 **Out of scope**: automatic agent pickup without a user (tray / service mode); agents for non-Windows
 machines; per-user web login / permissions (the platform has no user accounts yet); auto-update of
@@ -173,8 +176,8 @@ the agent; compare / report execution on agents.
 - "LIVE" is the existing **PROD** environment value.
 - Agent tokens are a short server-side list (name + token) set by the admin in server configuration;
   no token management UI in this feature.
-- Waiting-for-agent is represented with the existing Queued status plus the environment's mode, so
-  existing list filters keep working; the web labels it distinctly.
+- No per-environment execution setting (an earlier draft had one): who executes a run is decided by
+  who starts it. STG / LIVE runs should be started from the agent.
 - The plan is built when the agent asks for it (after claim), so Continue / Re-run naturally skip or
   include the right requests.
 - Heartbeat interval / stale threshold reuse the current server executor values (20 s / 2 min).

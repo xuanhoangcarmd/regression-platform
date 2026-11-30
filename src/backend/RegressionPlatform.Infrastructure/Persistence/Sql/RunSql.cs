@@ -3,11 +3,6 @@ namespace RegressionPlatform.Infrastructure.Persistence.Sql;
 /// <summary>Parameterized SQL for regression runs (Run + RunApi).</summary>
 internal static class RunSql
 {
-    /// <summary>The run's environment execution mode ('Server' when the environment has no configuration).</summary>
-    internal const string ExecutionModeOfRun =
-        "ISNULL((SELECT pc.ExecutionMode FROM ProjectConfiguration pc "
-        + "WHERE pc.ProjectId = Run.ProjectId AND pc.Environment = Run.Environment), 'Server')";
-
     /// <summary>"name@machine" of the Execution Agent that owns the run (ExecutorInstance "agent:name@machine|id"); else NULL.</summary>
     private const string AgentNameOfRun =
         "CASE WHEN Run.ExecutorInstance LIKE 'agent:%' "
@@ -39,7 +34,6 @@ internal static class RunSql
         + " INNER JOIN ProjectConfigurationHeader h ON h.ConfigurationId = pc.Id "
         + " WHERE pc.ProjectId = Run.ProjectId AND pc.Environment = Run.Environment "
         + "   AND h.IsLanguage = 1 AND h.IsSecret = 0) AS ConfiguredLanguage, "
-        + ExecutionModeOfRun + " AS ExecutionMode, "
         + AgentNameOfRun + " AS AgentName";
 
     public const string GetByProject =
@@ -69,7 +63,7 @@ internal static class RunSql
     public const string GetProgressByIds =
         "SELECT Id, Status, TotalRequest, " + AgentExecutedOfRun + " AS ExecutedRequest, "
         + "PassCount, WarningCount, FailedCount, DurationMs, CAST(NULL AS INT) AS ProgressPercent, "
-        + ExecutionModeOfRun + " AS ExecutionMode, " + AgentNameOfRun + " AS AgentName "
+        + AgentNameOfRun + " AS AgentName "
         + "FROM Run WHERE ProjectId = @ProjectId AND Id IN @Ids;";
 
     public const string GetEntityById =

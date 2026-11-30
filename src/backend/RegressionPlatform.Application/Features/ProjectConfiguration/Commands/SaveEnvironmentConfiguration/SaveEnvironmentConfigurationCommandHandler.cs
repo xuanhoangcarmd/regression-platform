@@ -78,14 +78,7 @@ public sealed class SaveEnvironmentConfigurationCommandHandler(
             toPersist.Add(header);
         }
 
-        await repository.SaveAsync(
-            projectId.Value,
-            environment,
-            request.BaseUrl,
-            ExecutionModes.Normalize(request.ExecutionMode),
-            toPersist,
-            cancellationToken
-        );
+        await repository.SaveAsync(projectId.Value, environment, request.BaseUrl, toPersist, cancellationToken);
         return Result.Success();
     }
 }

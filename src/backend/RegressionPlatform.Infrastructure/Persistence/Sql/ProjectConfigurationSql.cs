@@ -7,7 +7,7 @@ internal static class ProjectConfigurationSql
 
     /// <summary>Two result sets: the project's configurations, then all their headers.</summary>
     public const string GetByProject =
-        "SELECT Id, ProjectId, Environment, BaseUrl, ExecutionMode FROM ProjectConfiguration WHERE ProjectId = @ProjectId;"
+        "SELECT Id, ProjectId, Environment, BaseUrl FROM ProjectConfiguration WHERE ProjectId = @ProjectId;"
         + "SELECT h.Id, h.ConfigurationId, h.HeaderKey, h.HeaderValue, h.SecretValueEncrypted, h.IsSecret, h.IsLanguage "
         + "FROM ProjectConfigurationHeader h "
         + "INNER JOIN ProjectConfiguration c ON c.Id = h.ConfigurationId "
@@ -17,11 +17,11 @@ internal static class ProjectConfigurationSql
         "SELECT Id FROM ProjectConfiguration WHERE ProjectId = @ProjectId AND Environment = @Environment;";
 
     public const string InsertConfiguration =
-        "INSERT INTO ProjectConfiguration (ProjectId, Environment, BaseUrl, ExecutionMode) "
-        + "OUTPUT INSERTED.Id VALUES (@ProjectId, @Environment, @BaseUrl, @ExecutionMode);";
+        "INSERT INTO ProjectConfiguration (ProjectId, Environment, BaseUrl) "
+        + "OUTPUT INSERTED.Id VALUES (@ProjectId, @Environment, @BaseUrl);";
 
     public const string UpdateConfiguration =
-        "UPDATE ProjectConfiguration SET BaseUrl = @BaseUrl, ExecutionMode = @ExecutionMode, UpdatedDate = SYSUTCDATETIME() WHERE Id = @Id;";
+        "UPDATE ProjectConfiguration SET BaseUrl = @BaseUrl, UpdatedDate = SYSUTCDATETIME() WHERE Id = @Id;";
 
     public const string DeleteHeaders = "DELETE FROM ProjectConfigurationHeader WHERE ConfigurationId = @ConfigurationId;";
 

@@ -27,7 +27,7 @@ public sealed class GetRunByIdQueryHandler(IRunRepository repository, IProjectRe
         }
 
         var statistics = await repository.GetApiStatisticsAsync(request.RunId, cancellationToken);
-        // Execution mode + owning agent come from the list read model.
+        // The owning Execution Agent (if any) comes from the list read model.
         var summary = await repository.GetByIdAsync(request.RunId, cancellationToken);
 
         var detail = new RunDetailResponse(
@@ -49,7 +49,6 @@ public sealed class GetRunByIdQueryHandler(IRunRepository repository, IProjectRe
             statistics.Count,
             statistics,
             run.Language,
-            summary?.ExecutionMode ?? "Server",
             summary?.AgentName
         );
 

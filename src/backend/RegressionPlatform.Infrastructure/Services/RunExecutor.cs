@@ -79,16 +79,8 @@ public sealed class RunExecutor(
                 return;
             }
 
-            // Agent environment: the run waits (Queued = "Waiting for agent") for an Execution Agent
-            // on an allowed machine to claim it; the server must not call that environment.
-            if (string.Equals(run.ExecutionMode, "Agent", StringComparison.OrdinalIgnoreCase))
-            {
-                logger.LogInformation("Run {RunId} ({Environment}) is executed by an agent; leaving it waiting.", runId, run.Environment);
-                return;
-            }
-
-            // Claim the run (Queued → Running, atomic). 0 rows = it was cancelled (or otherwise
-            // finalized / claimed elsewhere) while waiting in the queue — nothing to execute.
+            // Claim the run (Queued → Running, atomic). 0 rows = it was cancelled, or an Execution Agent
+            // claimed it first, while it waited in the queue — nothing to execute.
             if (!await executionRepository.TryMarkRunningAsync(runId, DateTime.UtcNow, cancellationToken))
             {
                 logger.LogInformation("Run {RunId} is no longer Queued (cancelled while waiting); skipping.", runId);

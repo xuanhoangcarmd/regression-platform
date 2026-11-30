@@ -4,13 +4,14 @@ using RegressionPlatform.Shared.Results;
 namespace RegressionPlatform.Application.Features.Agent;
 
 /// <summary>
-/// Executes a run through an Execution Agent: the platform keeps ownership, planning and storage; the agent only
+/// Executes a run through an Execution Agent (any run can be executed by the server — web Start — or by an agent):
+/// the platform keeps ownership, planning and storage; the agent only
 /// performs the HTTP calls from an allowed machine. Implemented in Infrastructure (it reuses the run executor's
 /// request building and response storage pipeline so agent and server results are identical).
 /// </summary>
 public interface IAgentRunService
 {
-    Task<IReadOnlyList<AgentWaitingRun>> GetWaitingRunsAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<AgentAvailableRun>> GetAvailableRunsAsync(CancellationToken cancellationToken);
 
     Task<Result<AgentClaimResponse>> ClaimAsync(long runId, string agentName, string machineName, CancellationToken cancellationToken);
 

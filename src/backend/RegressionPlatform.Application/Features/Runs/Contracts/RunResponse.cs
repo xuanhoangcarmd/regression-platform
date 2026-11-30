@@ -30,8 +30,6 @@ public sealed record RunResponse(
     string? Language,
     /// <summary>Language in the run's environment configuration (header marked as language); used when Language is null.</summary>
     string? ConfiguredLanguage,
-    /// <summary>Who executes the run's environment: 'Server' or 'Agent' (a Queued agent run = "Waiting for agent").</summary>
-    string ExecutionMode,
     /// <summary>"name@machine" of the Execution Agent running it; null when not agent-owned.</summary>
     string? AgentName
 )

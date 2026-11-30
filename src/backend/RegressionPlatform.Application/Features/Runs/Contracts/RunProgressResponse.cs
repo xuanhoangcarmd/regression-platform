@@ -17,8 +17,6 @@ public sealed record RunProgressResponse(
     long? DurationMs,
     /// <summary>Live % while Running (from the in-memory tracker); null otherwise.</summary>
     int? ProgressPercent,
-    /// <summary>'Server' or 'Agent' (a Queued agent run = "Waiting for agent").</summary>
-    string ExecutionMode,
     /// <summary>"name@machine" of the Execution Agent running it; null when not agent-owned.</summary>
     string? AgentName
 );

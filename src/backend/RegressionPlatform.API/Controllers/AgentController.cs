@@ -12,7 +12,7 @@ namespace RegressionPlatform.API.Controllers;
 /// <summary>
 /// API for the Execution Agent (desktop app on a machine allowed to reach STG / PROD). Every call needs
 /// <c>X-Agent-Token</c> and <c>X-Agent-Version</c>; calls about a claimed run also need the claim's
-/// <c>X-Agent-Lease</c>. Flow: waiting → claim → plan → responses (batches) + heartbeat → complete.
+/// <c>X-Agent-Lease</c>. Flow: available → claim → plan → responses (batches) + heartbeat → complete.
 /// </summary>
 [Route("api/agent")]
 public sealed class AgentController(ISender sender, IOptionsMonitor<AgentOptions> options) : ApiControllerBase
@@ -26,13 +26,16 @@ public sealed class AgentController(ISender sender, IOptionsMonitor<AgentOptions
     [ProducesResponseType(typeof(AgentInfoResponse), StatusCodes.Status200OK)]
     public IActionResult GetInfo() => Ok(new AgentInfoResponse(AgentName, options.CurrentValue.MinVersion, DateTime.UtcNow));
 
-    /// <summary>Runs waiting for an agent (Queued runs of Agent-mode environments), oldest first.</summary>
-    [HttpGet("runs/waiting")]
-    [ProducesResponseType(typeof(IReadOnlyList<AgentWaitingRun>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetWaitingRuns(CancellationToken cancellationToken) =>
-        HandleResult(await sender.Send(new GetWaitingAgentRunsQuery(), cancellationToken));
+    /// <summary>Runs an agent can take: Pending / Queued, plus Failed / Cancelled of the last 14 days (continue). Newest first.</summary>
+    [HttpGet("runs/available")]
+    [ProducesResponseType(typeof(IReadOnlyList<AgentAvailableRun>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAvailableRuns(CancellationToken cancellationToken) =>
+        HandleResult(await sender.Send(new GetAvailableAgentRunsQuery(), cancellationToken));
 
-    /// <summary>Claims a waiting run. Returns the lease to send as <c>X-Agent-Lease</c> afterwards. 409 when not waiting.</summary>
+    /// <summary>
+    /// Takes a run (Pending = start it here, Queued = take it before the server, Failed / Cancelled = continue it).
+    /// Returns the lease to send as <c>X-Agent-Lease</c> afterwards. 409 when it is Running / Completed.
+    /// </summary>
     [HttpPost("runs/{id:long}/claim")]
     [ProducesResponseType(typeof(AgentClaimResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

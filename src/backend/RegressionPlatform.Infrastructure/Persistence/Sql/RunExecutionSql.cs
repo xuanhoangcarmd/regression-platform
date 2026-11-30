@@ -5,8 +5,7 @@ internal static class RunExecutionSql
 {
     public const string GetExecutionInfo =
         "SELECT Id, ProjectId, DatasetId, Environment, RequestLimitPerApi, "
-        + "MaxParallelApis, MaxParallelRequestsPerApi, Language, "
-        + RunSql.ExecutionModeOfRun + " AS ExecutionMode FROM Run WHERE Id = @Id;";
+        + "MaxParallelApis, MaxParallelRequestsPerApi, Language FROM Run WHERE Id = @Id;";
 
     public const string GetTargetApiIds = "SELECT ApiId FROM RunApi WHERE RunId = @RunId;";
 
@@ -97,20 +96,30 @@ internal static class RunExecutionSql
         + "WHERE Id = @Id AND ExecutorInstance = @Instance AND Status IN ('Failed', 'Completed') "
         + "  AND HeartbeatAt >= DATEADD(SECOND, -@StaleSeconds, SYSUTCDATETIME());";
 
-    /// <summary>Queued runs of Agent-mode environments (column order matches AgentWaitingRun).</summary>
-    public const string WaitingAgentRuns =
-        "SELECT r.Id AS RunId, p.Code AS ProjectCode, r.Title, r.Sprint, r.Environment, r.Language, "
-        + "(SELECT d.Name FROM Dataset d WHERE d.Id = r.DatasetId) AS DatasetName, r.CreatedDate "
-        + "FROM Run r "
-        + "INNER JOIN Project p ON p.Id = r.ProjectId "
-        + "INNER JOIN ProjectConfiguration pc ON pc.ProjectId = r.ProjectId AND pc.Environment = r.Environment "
-        + "WHERE r.Status = 'Queued' AND pc.ExecutionMode = 'Agent' ORDER BY r.Id;";
+    /// <summary>
+    /// Runs an agent can take (column order matches AgentAvailableRun): every Pending / Queued run, plus Failed /
+    /// Cancelled runs of the last 14 days (to continue them). Newest first, at most 200.
+    /// </summary>
+    public const string AvailableAgentRuns =
+        "SELECT TOP 200 r.Id AS RunId, p.Code AS ProjectCode, r.Title, r.Sprint, r.Environment, r.Status, r.Language, "
+        + "(SELECT d.Name FROM Dataset d WHERE d.Id = r.DatasetId) AS DatasetName, r.CreatedDate, "
+        + "(SELECT COUNT(1) FROM RunResponse rr WHERE rr.RunId = r.Id) AS StoredResponses "
+        + "FROM Run r INNER JOIN Project p ON p.Id = r.ProjectId "
+        + "WHERE r.Status IN ('Pending', 'Queued') "
+        + "   OR (r.Status IN ('Failed', 'Cancelled') AND r.CreatedDate >= DATEADD(DAY, -14, SYSUTCDATETIME())) "
+        + "ORDER BY r.Id DESC;";
 
-    /// <summary>Agent claim: Queued → Running for the lease, only for an Agent-mode environment.</summary>
+    /// <summary>
+    /// Agent claim → Running for the lease. Pending = start it here; Queued = take it before the server worker
+    /// (whose own claim then matches 0 rows); Failed / Cancelled = continue it (stored responses kept, the plan
+    /// only contains the missing requests). Keeps StartTime when continuing; clears the previous end / counts.
+    /// </summary>
     public const string ClaimForAgent =
-        "UPDATE Run SET Status = 'Running', StartTime = ISNULL(StartTime, @StartTime), ExecutorInstance = @Instance, "
-        + "HeartbeatAt = SYSUTCDATETIME() "
-        + "WHERE Id = @Id AND Status = 'Queued' AND " + RunSql.ExecutionModeOfRun + " = 'Agent';";
+        "UPDATE Run SET Status = 'Running', "
+        + "StartTime = CASE WHEN Status IN ('Failed', 'Cancelled') THEN ISNULL(StartTime, @StartTime) ELSE @StartTime END, "
+        + "EndTime = NULL, PassCount = NULL, WarningCount = NULL, FailedCount = NULL, "
+        + "ExecutorInstance = @Instance, HeartbeatAt = SYSUTCDATETIME() "
+        + "WHERE Id = @Id AND Status IN ('Pending', 'Queued', 'Failed', 'Cancelled');";
 
     /// <summary>Planned request total of an agent run (progress denominator), set when the agent takes the plan.</summary>
     public const string SetPlannedTotal =
@@ -152,6 +161,5 @@ internal static class RunExecutionSql
     /// </summary>
     public const string GetQueuedRunIds =
         "SELECT Id FROM Run WHERE Status = 'Queued' "
-        + "AND (ExecutorInstance IS NULL OR LEFT(ExecutorInstance, LEN(@NodePrefix)) = @NodePrefix) "
-        + "AND " + RunSql.ExecutionModeOfRun + " <> 'Agent' ORDER BY Id;";
+        + "AND (ExecutorInstance IS NULL OR LEFT(ExecutorInstance, LEN(@NodePrefix)) = @NodePrefix) ORDER BY Id;";
 }

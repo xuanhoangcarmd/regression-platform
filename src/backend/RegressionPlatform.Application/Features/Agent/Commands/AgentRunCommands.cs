@@ -5,7 +5,7 @@ using RegressionPlatform.Shared.Results;
 
 namespace RegressionPlatform.Application.Features.Agent.Commands;
 
-/// <summary>Claims a run waiting for an agent.</summary>
+/// <summary>Claims a run for the agent (Pending / Queued / Failed / Cancelled).</summary>
 public sealed record ClaimAgentRunCommand(long RunId, string AgentName, string MachineName) : IRequest<Result<AgentClaimResponse>>;
 
 /// <summary>Stores a batch of executed calls for a run the agent owns.</summary>

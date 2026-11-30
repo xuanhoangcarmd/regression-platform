@@ -6,16 +6,21 @@ public sealed record AgentCaller(string AgentName, string? Version);
 /// <summary>Server facts an agent checks before running (minimum version, who it is authenticated as).</summary>
 public sealed record AgentInfoResponse(string AgentName, string MinVersion, DateTime ServerTimeUtc);
 
-/// <summary>A run waiting for an Execution Agent (Queued run of an Agent-mode environment).</summary>
-public sealed record AgentWaitingRun(
+/// <summary>
+/// A run an Execution Agent can take: Pending (start it), Queued (take it before the server), Failed / Cancelled
+/// (continue it — <paramref name="StoredResponses"/> are kept, only the missing requests run).
+/// </summary>
+public sealed record AgentAvailableRun(
     long RunId,
     string ProjectCode,
     string Title,
     string? Sprint,
     string Environment,
+    string Status,
     string? Language,
     string? DatasetName,
-    DateTime CreatedDate
+    DateTime CreatedDate,
+    int StoredResponses
 );
 
 /// <summary>

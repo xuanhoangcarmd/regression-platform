@@ -7,10 +7,9 @@ namespace RegressionPlatform.Application.Features.ProjectConfiguration.Contracts
 /// </summary>
 public sealed record ConfigurationHeaderResponse(string Key, string? Value, bool IsSecret, bool HasValue, bool IsLanguage);
 
-/// <summary>An environment's configuration: Base URL, headers and execution mode ('Server' / 'Agent').</summary>
+/// <summary>An environment's configuration: Base URL + headers.</summary>
 public sealed record EnvironmentConfigurationResponse(
     string Environment,
     string? BaseUrl,
-    IReadOnlyList<ConfigurationHeaderResponse> Headers,
-    string ExecutionMode = ExecutionModes.Server
+    IReadOnlyList<ConfigurationHeaderResponse> Headers
 );

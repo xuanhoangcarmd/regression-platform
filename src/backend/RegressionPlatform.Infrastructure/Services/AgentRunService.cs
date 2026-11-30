@@ -24,8 +24,8 @@ public sealed class AgentRunService(
 {
     private const string LeasePrefix = "agent:";
 
-    public Task<IReadOnlyList<AgentWaitingRun>> GetWaitingRunsAsync(CancellationToken cancellationToken) =>
-        executionRepository.GetWaitingAgentRunsAsync(cancellationToken);
+    public Task<IReadOnlyList<AgentAvailableRun>> GetAvailableRunsAsync(CancellationToken cancellationToken) =>
+        executionRepository.GetAvailableAgentRunsAsync(cancellationToken);
 
     public async Task<Result<AgentClaimResponse>> ClaimAsync(
         long runId,
@@ -39,11 +39,14 @@ public sealed class AgentRunService(
         {
             return Result<AgentClaimResponse>.NotFound(new Error("Run.NotFound", $"Run {runId} does not exist."));
         }
-        if (!string.Equals(run.ExecutionMode, "Agent", StringComparison.OrdinalIgnoreCase))
+
+        // Continuing adds responses to the run; a compare reads them, so (like Continue on the web) not allowed.
+        var continuing = run.Status is "Failed" or "Cancelled";
+        if (continuing && await runRepository.HasCompareAsync(runId, cancellationToken))
         {
             return Result<AgentClaimResponse>.Conflict(new Error(
-                "Agent.NotAgentRun",
-                $"Run {runId} ({run.Environment}) is executed by the server, not by an agent."
+                "Agent.HasCompare",
+                $"Run {runId} is used in a compare and cannot be continued. Create a new run instead."
             ));
         }
 
@@ -51,16 +54,23 @@ public sealed class AgentRunService(
         var lease = $"{LeasePrefix}{Clean(agentName, 50)}@{Clean(machineName, 60)}|{Guid.NewGuid():N}";
         if (!await executionRepository.TryClaimForAgentAsync(runId, lease, DateTime.UtcNow, cancellationToken))
         {
-            var reason = run.Status switch
+            var current = await runRepository.GetByIdAsync(runId, cancellationToken);
+            var reason = current?.Status switch
             {
-                "Running" => $"Run {runId} is already running{(run.AgentName is null ? "" : $" on {run.AgentName}")}.",
-                "Pending" => $"Run {runId} has not been started yet — press Start on the web first.",
-                _ => $"Run {runId} is {run.Status}, not waiting for an agent.",
+                "Running" => $"Run {runId} is already running{(current.AgentName is null ? " on the server" : $" on {current.AgentName}")}.",
+                "Completed" => $"Run {runId} is already Completed — use Re-run All on the web to run it again.",
+                _ => $"Run {runId} is {current?.Status ?? "gone"} and cannot be taken now.",
             };
-            return Result<AgentClaimResponse>.Conflict(new Error("Agent.NotWaiting", reason));
+            return Result<AgentClaimResponse>.Conflict(new Error("Agent.NotClaimable", reason));
         }
 
-        logger.LogInformation("Run {RunId} claimed by agent {Agent}.", runId, lease[..lease.IndexOf('|')]);
+        logger.LogInformation(
+            "Run {RunId} ({Status}) {Action} by agent {Agent}.",
+            runId,
+            run.Status,
+            continuing ? "continued" : "taken",
+            lease[..lease.IndexOf('|')]
+        );
         return Result<AgentClaimResponse>.Success(new AgentClaimResponse(
             lease,
             runId,

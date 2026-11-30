@@ -40,12 +40,12 @@ public interface IRunExecutionRepository
 
     // ---- Execution Agent (owner = the agent's lease instead of this server instance) ----
 
-    /// <summary>Runs waiting for an Execution Agent: Queued runs of an environment in Agent mode, oldest first.</summary>
-    Task<IReadOnlyList<Agent.Contracts.AgentWaitingRun>> GetWaitingAgentRunsAsync(CancellationToken cancellationToken);
+    /// <summary>Runs an Execution Agent can take: Pending / Queued, plus recent Failed / Cancelled (continue).</summary>
+    Task<IReadOnlyList<Agent.Contracts.AgentAvailableRun>> GetAvailableAgentRunsAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Atomically claims a waiting agent run for <paramref name="lease"/> (Queued → Running, owner + first heartbeat).
-    /// False when the run is not Queued or its environment is not in Agent mode.
+    /// Atomically claims a run for <paramref name="lease"/> (Pending / Queued / Failed / Cancelled → Running, owner +
+    /// first heartbeat). False when the run is Running or Completed.
     /// </summary>
     Task<bool> TryClaimForAgentAsync(long runId, string lease, DateTime startTime, CancellationToken cancellationToken);
 

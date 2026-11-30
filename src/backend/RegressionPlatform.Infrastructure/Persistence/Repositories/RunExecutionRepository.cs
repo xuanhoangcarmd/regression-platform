@@ -250,13 +250,13 @@ public sealed class RunExecutionRepository(IDbConnectionFactory connectionFactor
         return rows > 0;
     }
 
-    public async Task<IReadOnlyList<Application.Features.Agent.Contracts.AgentWaitingRun>> GetWaitingAgentRunsAsync(
+    public async Task<IReadOnlyList<Application.Features.Agent.Contracts.AgentAvailableRun>> GetAvailableAgentRunsAsync(
         CancellationToken cancellationToken
     )
     {
         using var connection = connectionFactory.CreateConnection();
-        var runs = await connection.QueryAsync<Application.Features.Agent.Contracts.AgentWaitingRun>(
-            new CommandDefinition(RunExecutionSql.WaitingAgentRuns, cancellationToken: cancellationToken)
+        var runs = await connection.QueryAsync<Application.Features.Agent.Contracts.AgentAvailableRun>(
+            new CommandDefinition(RunExecutionSql.AvailableAgentRuns, cancellationToken: cancellationToken)
         );
         return runs.ToList();
     }
