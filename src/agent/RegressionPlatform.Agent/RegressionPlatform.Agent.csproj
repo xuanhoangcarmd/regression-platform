@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Execution Agent (spec 012, step 2): desktop app a QC member runs on a company machine that is allowed to
+    reach STG / PROD. Publish as ONE self-contained file (no .NET install needed on the QC machine):
+
+      dotnet publish -c Release
+
+    Output: bin\Release\net9.0-windows\win-x64\publish\RegressionAgent.exe
+    Bump <Version> for every release; the server refuses agents older than Agent:MinVersion.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>RegressionAgent</AssemblyName>
+    <RootNamespace>RegressionPlatform.Agent</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>Regression Platform Execution Agent</Product>
+    <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+  </PropertyGroup>
+
+  <!-- Single self-contained .exe for any 64-bit Windows 10/11 machine. -->
+  <PropertyGroup>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.0" />
+  </ItemGroup>
+
+</Project>
