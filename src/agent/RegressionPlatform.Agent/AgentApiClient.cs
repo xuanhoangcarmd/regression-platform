@@ -113,7 +113,22 @@ public sealed class AgentApiClient : IDisposable
             request.Content = new StringContent(JsonSerializer.Serialize(body, Json), System.Text.Encoding.UTF8, "application/json");
         }
 
-        using var response = await http.SendAsync(request, ct);
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.SendAsync(request, ct);
+        }
+        catch (HttpRequestException)
+        {
+            // Network-level failure: report it without the server address (it may be baked in and hidden).
+            throw new AgentApiException(0, "Cannot reach the server — check the network / VPN.");
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new AgentApiException(0, "The server did not respond in time.");
+        }
+
+        using var _ = response;
         if (!response.IsSuccessStatusCode)
         {
             throw new AgentApiException(response.StatusCode, await ReadErrorAsync(response, ct));
@@ -159,4 +174,14 @@ internal static class AppInfo
 {
     /// <summary>Agent version sent to the server ("1.0.0"); from the project's &lt;Version&gt;.</summary>
     public static readonly string Version = (typeof(AppInfo).Assembly.GetName().Version ?? new Version(1, 0, 0)).ToString(3);
+
+    /// <summary>
+    /// Server URL baked in at publish time (<c>-p:AgentServerUrl=…</c>); null in dev builds. When set, the
+    /// window hides the Server URL field and never shows the address.
+    /// </summary>
+    public static readonly string? ServerUrl = typeof(AppInfo).Assembly
+        .GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+        .Cast<System.Reflection.AssemblyMetadataAttribute>()
+        .FirstOrDefault(attribute => attribute.Key == "AgentServerUrl" && !string.IsNullOrWhiteSpace(attribute.Value))
+        ?.Value?.Trim();
 }

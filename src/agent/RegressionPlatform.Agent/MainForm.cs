@@ -61,7 +61,7 @@ public sealed class MainForm : Form
         waiting.Columns.Add("Done", 60);
         waiting.Columns.Add("Created", 90);
 
-        serverUrl.Text = settings.ServerUrl;
+        serverUrl.Text = AppInfo.ServerUrl ?? settings.ServerUrl;
         token.Text = settings.Token;
 
         Controls.Add(BuildLayout());
@@ -96,7 +96,7 @@ public sealed class MainForm : Form
         };
         Shown += async (_, _) =>
         {
-            if (serverUrl.Text.Length > 0 && token.Text.Length > 0)
+            if (serverUrl.Text.Trim().Length > 0 && token.Text.Length > 0)
             {
                 await ConnectAsync();
             }
@@ -113,17 +113,23 @@ public sealed class MainForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 45));
 
         // 1. Connection
-        var connectionBox = new GroupBox { Text = "1. Server", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10) };
+        var connectionBox = new GroupBox { Text = "1. Connect", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10) };
         var connectionGrid = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3 };
         connectionGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         connectionGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         connectionGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        connectionGrid.Controls.Add(Caption("Server URL"), 0, 0);
-        connectionGrid.Controls.Add(serverUrl, 1, 0);
-        connectionGrid.Controls.Add(connect, 2, 0);
-        connectionGrid.Controls.Add(Caption("Token"), 0, 1);
-        connectionGrid.Controls.Add(token, 1, 1);
-        connectionGrid.Controls.Add(connection, 1, 2);
+        var row = 0;
+        if (AppInfo.ServerUrl is null)
+        {
+            // Dev build (no server baked in): let the user type it.
+            connectionGrid.Controls.Add(Caption("Server URL"), 0, row);
+            connectionGrid.Controls.Add(serverUrl, 1, row);
+            row++;
+        }
+        connectionGrid.Controls.Add(Caption("Token"), 0, row);
+        connectionGrid.Controls.Add(token, 1, row);
+        connectionGrid.Controls.Add(connect, 2, AppInfo.ServerUrl is null ? 0 : row);
+        connectionGrid.Controls.Add(connection, 1, row + 1);
         connectionBox.Controls.Add(connectionGrid);
         root.Controls.Add(connectionBox, 0, 0);
 
@@ -165,7 +171,10 @@ public sealed class MainForm : Form
         var secret = token.Text.Trim();
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
         {
-            SetConnection("Enter the server URL (https://…).", Color.Firebrick);
+            SetConnection(
+                AppInfo.ServerUrl is null ? "Enter the server URL (https://…)." : "This agent was published without a valid server — ask the admin for a new build.",
+                Color.Firebrick
+            );
             return;
         }
         if (secret.Length == 0)
@@ -189,7 +198,10 @@ public sealed class MainForm : Form
                 return;
             }
 
-            settings.ServerUrl = url;
+            if (AppInfo.ServerUrl is null)
+            {
+                settings.ServerUrl = url; // dev build only; a published agent uses its baked-in server
+            }
             settings.Token = secret;
             settings.Save();
             SetConnection($"Connected as {info.AgentName} · {Environment.MachineName}", Color.ForestGreen);

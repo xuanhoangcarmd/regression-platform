@@ -9,9 +9,8 @@ prepares every call, stores the responses, shows progress and blocks conflicting
 
 1. Copy `RegressionAgent.exe` anywhere on a company Windows 10/11 (64-bit) machine and run it. Nothing to
    install.
-2. **Server URL**: the platform API address (ask the admin, e.g. `https://<server>/regression-platform-api`).
-   **Token**: your personal agent token (ask the admin). Press **Connect** — both are remembered for your
-   Windows account (the token is encrypted).
+2. Enter your personal agent **Token** (ask the admin) and press **Connect** — it is remembered for your
+   Windows account (encrypted). The server address is built into the exe.
 3. On the web, create the run — **do not press Start** (Start on the web runs it on the server, which STG /
    LIVE block).
 4. In the agent, pick the run in the list (or type its **Run ID**) and press **▶ Run**: the agent starts it.
@@ -26,10 +25,14 @@ If the machine sleeps or loses network for more than 2 minutes the run becomes *
 ## For developers — build a release
 
 ```powershell
-cd src/agent/RegressionPlatform.Agent
-dotnet publish -c Release
-# -> bin\Release\net9.0-windows\win-x64\publish\RegressionAgent.exe (single self-contained file)
+cd src/agent
+.\publish.ps1 -ServerUrl https://<server>/regression-platform-api
+# -> src\agent\dist\RegressionAgent.exe (single self-contained file, git-ignored)
 ```
+
+- The server URL is baked into the exe (`-p:AgentServerUrl=…`) and never shown: the window only asks for the
+  token, and connection errors don't print the address. A build without it (plain `dotnet publish` / debug)
+  shows a Server URL field instead — for development only.
 
 - Bump `<Version>` in `RegressionPlatform.Agent.csproj` for every release. When an old agent must no longer
   run, raise `Agent:MinVersion` on the server — older agents are refused with a "download the latest" message.
