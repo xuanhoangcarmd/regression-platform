@@ -57,7 +57,7 @@ public sealed class RerunRunCommandHandler(
 
             run.DatasetId = settings.DatasetId;
             run.Title = settings.Title.Trim();
-            run.Sprint = RunRules.ComposeSprint(settings.Sprint, run.Sprint);
+            run.Sprint = settings.Sprint.Trim();
             run.Language = string.IsNullOrWhiteSpace(settings.Language) ? null : settings.Language.Trim();
             run.Description = string.IsNullOrWhiteSpace(settings.Description) ? null : settings.Description.Trim();
             run.Environment = settings.Environment;

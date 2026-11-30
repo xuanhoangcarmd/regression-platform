@@ -8,13 +8,6 @@ import { controlErrorMessage } from '@shared/utils';
 
 import { IRunCreate, IRunEdit } from '../../../models/run.model';
 
-/** Stored sprints are "Sprint <x>"; the form edits only <x>. */
-const SPRINT_PREFIX_PATTERN = /^sprint\s+/i;
-
-function sprintSuffix(sprint: string): string {
-  return sprint.replace(SPRINT_PREFIX_PATTERN, '').trim();
-}
-
 /** Create or edit a regression run: pick a dataset, then the APIs (within it) to run. */
 @Component({
   selector: 'app-run-create-modal',
@@ -79,8 +72,8 @@ export class RunCreateModalComponent implements OnInit {
   protected readonly form = this.formBuilder.group({
     datasetId: ['', [Validators.required]],
     title: ['', [Validators.required, Validators.maxLength(300)]],
-    // Only the part after "Sprint" (e.g. "4", "hotfix-1"); the backend prepends "Sprint ".
-    sprint: ['', [Validators.required, Validators.maxLength(90)]],
+    // Free text, saved exactly as typed (e.g. "Sprint 4", "SP-04", "hotfix-1").
+    sprint: ['', [Validators.required, Validators.maxLength(100)]],
     runType: ['Sprint'],
     environment: ['STG'],
     description: [''],
@@ -133,9 +126,7 @@ export class RunCreateModalComponent implements OnInit {
   ngOnInit(): void {
     const edit = this.editRun();
     if (!edit) {
-      // Prefill only sprints in the "Sprint <x>" format; an older value (e.g. "SP-03") would get the prefix twice.
-      const latest = this.defaultSprint();
-      this.form.controls.sprint.setValue(SPRINT_PREFIX_PATTERN.test(latest) ? sprintSuffix(latest) : '');
+      this.form.controls.sprint.setValue(this.defaultSprint());
       return;
     }
     // Prefill without emitting (so the datasetId subscription doesn't reset apiScope/selection), then
@@ -144,8 +135,7 @@ export class RunCreateModalComponent implements OnInit {
       {
         datasetId: String(edit.datasetId),
         title: edit.title,
-        // "Sprint 4" → "4". An older value without the prefix is shown as is and kept unchanged on save.
-        sprint: sprintSuffix(edit.sprint ?? ''),
+        sprint: edit.sprint ?? '',
         runType: edit.runType,
         environment: edit.environment,
         description: edit.description ?? '',

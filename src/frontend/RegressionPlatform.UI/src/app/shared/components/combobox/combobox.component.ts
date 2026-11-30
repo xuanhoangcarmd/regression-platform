@@ -56,7 +56,12 @@ let nextComboboxId = 0;
       "
       class="flex w-full items-center gap-2 rounded-lg border bg-surface-container-lowest py-2 pl-3 pr-2 text-left text-body-sm outline-none focus:ring-2 disabled:opacity-50"
     >
-      <span class="min-w-0 flex-1 truncate" [class.text-on-surface]="selected()" [class.text-slate-400]="!selected()">
+      <span
+        class="min-w-0 flex-1 truncate"
+        [class.text-on-surface]="selected()"
+        [class.text-slate-400]="!selected()"
+        [attr.title]="selected() ? optionTitle(selected()!) : null"
+      >
         {{ selected()?.label ?? placeholder() }}
       </span>
       @if (clearable() && selected() && !disabled()) {
@@ -110,12 +115,21 @@ let nextComboboxId = 0;
               [ngClass]="i === activeIndex() ? 'bg-surface-container-low' : ''"
               class="flex cursor-pointer items-start gap-2 px-3 py-2"
             >
+              <!-- The hovered / keyboard-active row shows its full text (wraps); the others stay one line. -->
               <span class="min-w-0 flex-1">
-                <span class="block truncate text-body-sm text-on-surface" [class.font-medium]="option.value === value()">
+                <span
+                  class="block text-body-sm text-on-surface"
+                  [ngClass]="i === activeIndex() ? 'whitespace-normal break-words' : 'truncate'"
+                  [class.font-medium]="option.value === value()"
+                >
                   {{ option.label }}
                 </span>
                 @if (option.description) {
-                  <span class="block truncate text-label-xs font-label-xs text-secondary">{{ option.description }}</span>
+                  <span
+                    class="block text-label-xs font-label-xs text-secondary"
+                    [ngClass]="i === activeIndex() ? 'whitespace-normal break-words' : 'truncate'"
+                    >{{ option.description }}</span
+                  >
                 }
               </span>
               @if (option.value === value()) {
@@ -170,6 +184,12 @@ export class ComboboxComponent implements ControlValueAccessor {
       return words.every((word) => haystack.includes(word));
     });
   });
+
+  /** Hover text for a (possibly truncated) option: full label, plus its description on a second line. */
+  protected optionTitle(option: IComboboxOption): string {
+    return option.description ? `${option.label}
+${option.description}` : option.label;
+  }
 
   private onChange: (value: string) => void = () => undefined;
   protected onTouched: () => void = () => undefined;

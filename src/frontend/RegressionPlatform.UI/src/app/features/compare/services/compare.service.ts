@@ -128,6 +128,18 @@ export class CompareService {
     this.pageNumber.set(pageNumber);
   }
 
+  /**
+   * Starts the list fresh when its page opens: clears filters/paging left from the previous visit
+   * (this service is a root singleton) and re-fetches the latest data from the API.
+   */
+  reset(): void {
+    this.allCompares.set([]);
+    this.search.set('');
+    this.status.set('all');
+    this.pageNumber.set(1);
+    this.refresh();
+  }
+
   private refresh(): void {
     this.refreshTrigger.update((value) => value + 1);
   }

@@ -56,6 +56,7 @@ export class RunListPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly runs = this.service.runs;
+  protected readonly loading = this.service.loading;
   protected readonly totalCount = this.service.totalCount;
   protected readonly pageNumber = this.service.pageNumber;
   protected readonly pageSize = this.service.pageSize;
@@ -90,7 +91,6 @@ export class RunListPageComponent {
   protected readonly editIcon = AppIconsConstants.edit;
   protected readonly deleteIcon = AppIconsConstants.delete;
   protected readonly exportIcon = AppIconsConstants.download;
-  protected readonly datasetIcon = AppIconsConstants.datasets;
 
   protected readonly searchControl = new FormControl<string>('', { nonNullable: true });
   protected readonly statusControl = new FormControl<RunStatusFilter>('all', { nonNullable: true });
@@ -141,6 +141,9 @@ export class RunListPageComponent {
   };
 
   constructor() {
+    // Each visit starts fresh: latest data, no filters/paging carried over from the last visit.
+    this.service.reset();
+
     this.searchControl.valueChanges
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
       .subscribe((term) => this.service.setSearch(term));

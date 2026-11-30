@@ -111,6 +111,9 @@ export class ReportListPageComponent {
   };
 
   constructor() {
+    // Each visit starts fresh: latest data, no filters/paging carried over from the last visit.
+    this.service.reset();
+
     this.searchControl.valueChanges
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
       .subscribe((term) => this.service.setSearch(term));
