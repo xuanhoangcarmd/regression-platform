@@ -1,3 +1,4 @@
+import { formatDate } from '@angular/common';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, map, of, switchMap, tap } from 'rxjs';
@@ -10,6 +11,15 @@ import { Observable } from 'rxjs';
 
 import { RunApiService } from '../apis/run-api.service';
 import { IRun, IRunCreate, IRunEdit, IRunListFilter, IRunProgress, RunStatusFilter } from '../models/run.model';
+
+/** Runs list filters with nothing selected. */
+const EMPTY_RUN_FILTER: IRunListFilter = {
+  environment: 'all',
+  sprint: 'all',
+  apiId: 'all',
+  datasetId: 'all',
+  createdDate: '',
+};
 
 /**
  * Owns the Runs list state (search, filters, Created sort, paging) + the API options for the create form.
@@ -27,7 +37,7 @@ export class RunService {
 
   readonly search = signal('');
   readonly status = signal<RunStatusFilter>('all');
-  readonly filter = signal<IRunListFilter>({ environment: 'all', sprint: 'all', apiId: 'all', datasetId: 'all' });
+  readonly filter = signal<IRunListFilter>({ ...EMPTY_RUN_FILTER });
   /** Created-date sort direction (the list is always ordered by Created). */
   readonly createdSortDir = signal<'asc' | 'desc'>('desc');
   readonly pageNumber = signal(1);
@@ -115,12 +125,14 @@ export class RunService {
   private readonly filtered = computed(() => {
     const term = this.search().trim().toLowerCase();
     const status = this.status();
-    const { environment, sprint, apiId, datasetId } = this.filter();
+    const { environment, sprint, apiId, datasetId, createdDate } = this.filter();
     const rows = this.allRuns().filter((run) => {
       const matchesStatus = status === 'all' || run.status === status;
       const matchesEnvironment = environment === 'all' || run.environment === environment;
       const matchesSprint = sprint === 'all' || (run.sprint ?? '') === sprint;
       const matchesDataset = datasetId === 'all' || String(run.datasetId ?? '') === datasetId;
+      // Same day as shown in the Created column (DatePipe / local time).
+      const matchesCreated = !createdDate || formatDate(run.createdDate, 'yyyy-MM-dd', 'en-US') === createdDate;
       const matchesApi = apiId === 'all' || (run.apis ?? []).some((api) => String(api.apiId) === apiId);
       const matchesTerm =
         !term ||
@@ -129,7 +141,15 @@ export class RunService {
         (run.datasetName ?? '').toLowerCase().includes(term) ||
         (run.language ?? '').toLowerCase().includes(term) ||
         (run.description ?? '').toLowerCase().includes(term);
-      return matchesStatus && matchesEnvironment && matchesSprint && matchesDataset && matchesApi && matchesTerm;
+      return (
+        matchesStatus &&
+        matchesEnvironment &&
+        matchesSprint &&
+        matchesDataset &&
+        matchesCreated &&
+        matchesApi &&
+        matchesTerm
+      );
     });
     // The API returns newest first; ascending just reverses by date (id breaks ties).
     const direction = this.createdSortDir() === 'asc' ? 1 : -1;
@@ -141,6 +161,17 @@ export class RunService {
   /** Filter options, built from the loaded runs (so inactive datasets / old sprints stay filterable). */
   readonly environmentOptions = computed(() =>
     RunService.withAll(this.distinct(this.allRuns().map((run) => run.environment)).map((env) => ({ value: env, label: env }))),
+  );
+
+  /**
+   * Colour slot per sprint (case-insensitive key → 0, 1, 2…), in natural sort order of the project's
+   * sprints. Same sprint → same slot; distinct sprints get distinct slots (until the palette wraps).
+   */
+  readonly sprintColorIndex = computed(() => RunService.colorIndex(this.allRuns().map((run) => run.sprint)));
+
+  /** Colour slot per language shown on a run (its override, else the configured one) — same rules as sprints. */
+  readonly languageColorIndex = computed(() =>
+    RunService.colorIndex(this.allRuns().map((run) => run.language || run.configuredLanguage)),
   );
 
   readonly sprintOptions = computed(() =>
@@ -262,7 +293,7 @@ export class RunService {
     this.allRuns.set([]);
     this.search.set('');
     this.status.set('all');
-    this.filter.set({ environment: 'all', sprint: 'all', apiId: 'all', datasetId: 'all' });
+    this.filter.set({ ...EMPTY_RUN_FILTER });
     this.createdSortDir.set('desc');
     this.pageNumber.set(1);
     this.resetTrigger.update((value) => value + 1);
@@ -275,6 +306,13 @@ export class RunService {
 
   private distinct(values: string[]): string[] {
     return [...new Set(values.filter((value) => !!value?.trim()))];
+  }
+
+  /** Case-insensitive value → 0, 1, 2… in natural sort order (blank values skipped). */
+  private static colorIndex(values: (string | null | undefined)[]): Map<string, number> {
+    const keys = [...new Set(values.map((value) => (value ?? '').trim().toLowerCase()).filter(Boolean))];
+    keys.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    return new Map(keys.map((key, index) => [key, index]));
   }
 
   private static byLabel(options: ISelectOption[]): ISelectOption[] {

@@ -7,4 +7,6 @@ export const StorageConstants = {
   authToken: 'rp-auth-token',
   /** Live Data Result export: context-field rules (e.g. show the DTC next to a changed Definition). */
   liveDataContextRules: 'rp-live-data-context-rules',
+  /** Runs list: show each run's description under its title ('1' / '0'). */
+  runListShowDescription: 'rp-run-list-show-description',
 } as const;

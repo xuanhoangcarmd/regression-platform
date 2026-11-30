@@ -202,4 +202,6 @@ export interface IRunListFilter {
   sprint: string;
   apiId: string;
   datasetId: string;
+  /** Created on this day ('yyyy-MM-dd', local time); '' = any day. */
+  createdDate: string;
 }

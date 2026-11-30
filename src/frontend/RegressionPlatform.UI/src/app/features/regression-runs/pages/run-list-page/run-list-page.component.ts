@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -6,7 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import { debounceTime, distinctUntilChanged, interval } from 'rxjs';
 
-import { AppIconsConstants } from '@core/constants';
+import { AppIconsConstants, StorageConstants } from '@core/constants';
 import {
   ButtonComponent,
   CellTemplateDirective,
@@ -33,6 +33,7 @@ import { RunCreateModalComponent } from '../modals/run-create-modal/run-create-m
   imports: [
     DatePipe,
     DecimalPipe,
+    NgClass,
     ReactiveFormsModule,
     MatIconModule,
     ButtonComponent,
@@ -98,6 +99,10 @@ export class RunListPageComponent {
   protected readonly sprintControl = new FormControl<string>('all', { nonNullable: true });
   protected readonly apiControl = new FormControl<string>('all', { nonNullable: true });
   protected readonly datasetControl = new FormControl<string>('all', { nonNullable: true });
+  /** One day only ('yyyy-MM-dd'); empty = any day. */
+  protected readonly createdControl = new FormControl<string>('', { nonNullable: true });
+  /** Per-browser display preference, remembered in localStorage (default: shown). */
+  protected readonly showDescription = signal(RunListPageComponent.loadShowDescription());
 
   protected readonly statusOptions: ISelectOption[] = [
     { value: 'all', label: 'All' },
@@ -112,14 +117,14 @@ export class RunListPageComponent {
   protected readonly columns: IDataTableColumn[] = [
     { key: 'id', label: 'ID', widthClass: 'w-[110px]' },
     { key: 'title', label: 'Run Name' },
-    { key: 'dataset', label: 'Dataset', widthClass: 'w-[180px]' },
+    { key: 'dataset', label: 'Dataset', widthClass: 'w-[200px]' },
     { key: 'environment', label: 'Environment', align: 'center', widthClass: 'w-[110px]' },
     { key: 'metrics', label: 'Health (Metrics)', widthClass: 'w-[200px]' },
     { key: 'totalRequest', label: 'Total Requests', align: 'right', widthClass: 'w-[120px]' },
     { key: 'status', label: 'Status', widthClass: 'w-[130px]' },
     { key: 'durationMs', label: 'Duration', align: 'right', widthClass: 'w-[120px]' },
-    { key: 'createdDate', label: 'Created', sortable: true, widthClass: 'w-[160px]' },
-    { key: 'actions', label: 'Actions', align: 'center', widthClass: 'w-[90px]' },
+    { key: 'createdDate', label: 'Created', sortable: true, widthClass: 'w-[110px]' },
+    { key: 'actions', label: 'Actions', align: 'right', widthClass: 'w-[110px]' },
   ];
 
   private static readonly statusTones: Record<RunStatus, StatusTone> = {
@@ -131,6 +136,22 @@ export class RunListPageComponent {
     Cancelled: 'warning',
   };
 
+  // Full class strings (not built dynamically) so Tailwind keeps them in the bundle.
+  private static readonly sprintPalette: readonly string[] = [
+    'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200',
+    'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200',
+    'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200',
+    'bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-200',
+    'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-200',
+    'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200',
+    'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200',
+    'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200',
+    'bg-lime-100 text-lime-800 dark:bg-lime-900/40 dark:text-lime-200',
+    'bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-900/40 dark:text-fuchsia-200',
+    'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-200',
+    'bg-pink-100 text-pink-800 dark:bg-pink-900/40 dark:text-pink-200',
+  ];
+
   private static readonly environmentTones: Record<string, StatusTone> = {
     DEV: 'info',
     QA: 'success',
@@ -139,6 +160,23 @@ export class RunListPageComponent {
     PROD: 'error',
     LIVE: 'error',
   };
+
+  protected toggleDescription(show: boolean): void {
+    this.showDescription.set(show);
+    try {
+      localStorage.setItem(StorageConstants.runListShowDescription, show ? '1' : '0');
+    } catch {
+      // localStorage may be unavailable (private mode) — keep the choice for this visit only.
+    }
+  }
+
+  private static loadShowDescription(): boolean {
+    try {
+      return localStorage.getItem(StorageConstants.runListShowDescription) !== '0';
+    } catch {
+      return true;
+    }
+  }
 
   constructor() {
     // Each visit starts fresh: latest data, no filters/paging carried over from the last visit.
@@ -162,6 +200,9 @@ export class RunListPageComponent {
     this.datasetControl.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe((datasetId) => this.service.setFilter({ datasetId }));
+    this.createdControl.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((createdDate) => this.service.setFilter({ createdDate }));
 
     // Live progress while viewing the list: poll only the running runs currently on screen (by id).
     // Scoped to this page — takeUntilDestroyed stops it when navigating away (no global spam).
@@ -176,6 +217,26 @@ export class RunListPageComponent {
 
   protected statusTone(status: RunStatus): StatusTone {
     return RunListPageComponent.statusTones[status];
+  }
+
+  /**
+   * Soft colour for a Sprint chip: the same sprint always gets the same colour, and the project's
+   * sprints (in natural order) get distinct colours — so runs of one sprint are easy to spot.
+   */
+  protected sprintChipClass(sprint: string): string {
+    const palette = RunListPageComponent.sprintPalette;
+    const index = this.service.sprintColorIndex().get(sprint.trim().toLowerCase()) ?? 0;
+    return palette[index % palette.length];
+  }
+
+  /**
+   * Colour for a Language chip: same language → same colour, distinct languages → distinct colours.
+   * Starts half-way through the palette so the first languages don't reuse the first sprints' colours.
+   */
+  protected languageChipClass(language: string): string {
+    const palette = RunListPageComponent.sprintPalette;
+    const index = this.service.languageColorIndex().get(language.trim().toLowerCase()) ?? 0;
+    return palette[(index + palette.length / 2) % palette.length];
   }
 
   protected environmentTone(environment: string): StatusTone {

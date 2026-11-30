@@ -13,7 +13,11 @@
 >
   <!-- Toolbar -->
   <div class="flex flex-col gap-3 border-b border-outline-variant p-4">
-    <app-input [formControl]="searchControl" [icon]="searchIcon" placeholder="Search by name / sprint / dataset / description..." />
+    <app-input
+      [formControl]="searchControl"
+      [icon]="searchIcon"
+      placeholder="Search by name / sprint / dataset / description..."
+    />
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
       <div class="flex items-center gap-2">
         <span class="whitespace-nowrap text-body-sm text-secondary">Environment</span>
@@ -32,9 +36,32 @@
         <app-select [formControl]="datasetControl" [options]="datasetFilterOptions()" />
       </div>
       <div class="flex items-center gap-2">
+        <span class="whitespace-nowrap text-body-sm text-secondary">Created</span>
+        <app-input class="w-[150px]" type="date" [formControl]="createdControl" />
+        @if (createdControl.value) {
+          <button
+            type="button"
+            title="Clear date"
+            (click)="createdControl.setValue('')"
+            class="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-surface-container-low hover:text-on-surface"
+          >
+            <mat-icon class="text-[18px]">close</mat-icon>
+          </button>
+        }
+      </div>
+      <div class="flex items-center gap-2">
         <span class="whitespace-nowrap text-body-sm text-secondary">Status</span>
         <app-select [formControl]="statusControl" [options]="statusOptions" />
       </div>
+      <label class="ml-auto flex cursor-pointer select-none items-center gap-2 text-body-sm text-secondary">
+        <input
+          type="checkbox"
+          class="h-4 w-4 accent-primary-container"
+          [checked]="showDescription()"
+          (change)="toggleDescription($any($event.target).checked)"
+        />
+        Show description
+      </label>
     </div>
   </div>
   <app-data-table
@@ -44,35 +71,44 @@
     [sortDirection]="createdSortDir()"
     (sortChange)="onSort($event)"
     [loading]="loading()"
+    [striped]="true"
     [emptyMessage]="loading() ? '' : 'No runs found.'"
   >
     <ng-template appCell="id" let-row>
       <span class="text-code-sm font-code-sm font-medium text-primary">{{ displayRunId(asRun(row).id) }}</span>
     </ng-template>
 
+    <!-- Run Name: title, then the description on its own line, then sprint · language chips. -->
     <ng-template appCell="title" let-row>
-      <div class="flex flex-col gap-1">
-        <span class="text-body-sm font-medium text-on-surface">{{ asRun(row).title }}</span>
-        @if (asRun(row).description) {
-          <span class="text-body-sm text-secondary">{{ asRun(row).description }}</span>
+      <div class="flex min-w-0 max-w-[460px] flex-col gap-1">
+        <span class="truncate text-[13px] font-medium leading-[19px] text-on-surface" [title]="asRun(row).title">{{
+          asRun(row).title
+        }}</span>
+        @if (showDescription() && asRun(row).description) {
+          <span class="truncate text-body-sm text-secondary" [title]="asRun(row).description">{{
+            asRun(row).description
+          }}</span>
         }
-        <div class="flex items-center gap-2">
+        <div class="flex min-w-0 items-center gap-1.5">
           @if (asRun(row).sprint) {
             <span
-              class="shrink-0 rounded bg-primary-container px-1.5 py-0.5 text-label-xs font-label-xs text-on-primary-container"
+              class="shrink-0 rounded px-1.5 py-px text-label-xs font-label-xs"
+              [ngClass]="sprintChipClass(asRun(row).sprint!)"
               title="Sprint"
               >{{ asRun(row).sprint }}</span
             >
           }
           @if (asRun(row).language) {
             <span
-              class="shrink-0 rounded bg-primary-container px-1.5 py-0.5 text-label-xs font-label-xs text-on-primary-container"
+              class="shrink-0 rounded px-1.5 py-px text-label-xs font-label-xs"
+              [ngClass]="languageChipClass(asRun(row).language!)"
               title="Language (run override)"
               >{{ asRun(row).language }}</span
             >
           } @else if (asRun(row).configuredLanguage) {
             <span
-              class="shrink-0 rounded border border-outline-variant px-1.5 py-0.5 text-label-xs font-label-xs text-secondary"
+              class="shrink-0 rounded px-1.5 py-px text-label-xs font-label-xs"
+              [ngClass]="languageChipClass(asRun(row).configuredLanguage!)"
               [title]="'Language (from ' + asRun(row).environment + ' configuration)'"
               >{{ asRun(row).configuredLanguage }}</span
             >
@@ -83,7 +119,9 @@
 
     <ng-template appCell="dataset" let-row>
       @if (asRun(row).datasetName) {
-        <span class="text-body-sm text-on-surface">{{ asRun(row).datasetName }}</span>
+        <span class="block max-w-[200px] truncate text-body-sm text-on-surface" [title]="asRun(row).datasetName">{{
+          asRun(row).datasetName
+        }}</span>
       } @else {
         <span class="text-body-sm text-secondary">—</span>
       }
@@ -117,27 +155,57 @@
           <div class="group flex min-w-[160px] cursor-help flex-col gap-1" [title]="metricsTooltip(m)">
             <div class="flex flex-wrap justify-between gap-x-2 text-label-xs font-label-xs">
               @if (m.passPercent > 0) {
-                <span class="text-green-700 transition-colors group-hover:font-medium" [title]="'Success: ' + m.passPercent + '%'">
-                  {{ m.passPercent }}%@if (showMetricLabels(m)) {&nbsp;Success}
+                <span
+                  class="text-green-700 transition-colors group-hover:font-medium"
+                  [title]="'Success: ' + m.passPercent + '%'"
+                >
+                  {{ m.passPercent }}%
+                  @if (showMetricLabels(m)) {
+                    &nbsp;Success
+                  }
                 </span>
               }
               @if (m.warningPercent > 0) {
-                <span class="text-amber-700 transition-colors group-hover:font-medium" [title]="'Warning: ' + m.warningPercent + '%'">
-                  {{ m.warningPercent }}%@if (showMetricLabels(m)) {&nbsp;Warning}
+                <span
+                  class="text-amber-700 transition-colors group-hover:font-medium"
+                  [title]="'Warning: ' + m.warningPercent + '%'"
+                >
+                  {{ m.warningPercent }}%
+                  @if (showMetricLabels(m)) {
+                    &nbsp;Warning
+                  }
                 </span>
               }
               @if (m.failPercent > 0) {
-                <span class="text-red-700 transition-colors group-hover:font-medium" [title]="'Fail: ' + m.failPercent + '%'">
-                  {{ m.failPercent }}%@if (showMetricLabels(m)) {&nbsp;Fail}
+                <span
+                  class="text-red-700 transition-colors group-hover:font-medium"
+                  [title]="'Fail: ' + m.failPercent + '%'"
+                >
+                  {{ m.failPercent }}%
+                  @if (showMetricLabels(m)) {
+                    &nbsp;Fail
+                  }
                 </span>
               }
             </div>
             <div
               class="flex w-full overflow-hidden rounded-full bg-surface-container-high transition-all h-1.5 group-hover:h-2.5"
             >
-              <div class="bg-green-500 transition-all hover:opacity-80" [style.width.%]="m.passPercent" [title]="'Success: ' + m.passPercent + '%'"></div>
-              <div class="bg-amber-500 transition-all hover:opacity-80" [style.width.%]="m.warningPercent" [title]="'Warning: ' + m.warningPercent + '%'"></div>
-              <div class="bg-red-500 transition-all hover:opacity-80" [style.width.%]="m.failPercent" [title]="'Fail: ' + m.failPercent + '%'"></div>
+              <div
+                class="bg-green-500 transition-all hover:opacity-80"
+                [style.width.%]="m.passPercent"
+                [title]="'Success: ' + m.passPercent + '%'"
+              ></div>
+              <div
+                class="bg-amber-500 transition-all hover:opacity-80"
+                [style.width.%]="m.warningPercent"
+                [title]="'Warning: ' + m.warningPercent + '%'"
+              ></div>
+              <div
+                class="bg-red-500 transition-all hover:opacity-80"
+                [style.width.%]="m.failPercent"
+                [title]="'Fail: ' + m.failPercent + '%'"
+              ></div>
             </div>
           </div>
         } @else {
@@ -153,7 +221,7 @@
     <ng-template appCell="totalRequest" let-row>
       <span class="block text-right text-body-sm text-on-surface">
         @if (asRun(row).status === 'Running' && asRun(row).totalRequest !== null) {
-          {{ (asRun(row).executedRequest ?? 0) | number }} / {{ asRun(row).totalRequest | number }}
+          {{ asRun(row).executedRequest ?? 0 | number }} / {{ asRun(row).totalRequest | number }}
         } @else if (asRun(row).totalRequest !== null) {
           {{ asRun(row).totalRequest | number }}
         } @else {
@@ -169,18 +237,22 @@
     </ng-template>
 
     <ng-template appCell="createdDate" let-row>
-      <span class="text-body-sm text-secondary">{{ asRun(row).createdDate | date: 'dd/MM/yyyy HH:mm' }}</span>
+      <div class="flex flex-col leading-tight">
+        <span class="text-body-sm text-on-surface">{{ asRun(row).createdDate | date: 'dd/MM/yyyy' }}</span>
+        <span class="text-label-xs font-label-xs text-secondary">{{ asRun(row).createdDate | date: 'HH:mm' }}</span>
+      </div>
     </ng-template>
 
+    <!-- Actions: three fixed slots (main · secondary · delete) so icons line up across rows. -->
     <ng-template appCell="actions" let-row>
-      <div class="flex items-center justify-center gap-2">
+      <div class="flex items-center justify-end gap-0.5">
         @switch (asRun(row).status) {
           @case ('Pending') {
             <button
               type="button"
               title="Start run"
               (click)="startRun(row)"
-              class="text-slate-400 transition-colors hover:text-green-600"
+              class="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-green-50 hover:text-green-600"
             >
               <mat-icon class="text-[18px]">{{ startIcon }}</mat-icon>
             </button>
@@ -188,7 +260,7 @@
               type="button"
               title="Edit run"
               (click)="openEdit(row)"
-              class="text-slate-400 transition-colors hover:text-primary-container"
+              class="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-surface-container-low hover:text-primary"
             >
               <mat-icon class="text-[18px]">{{ editIcon }}</mat-icon>
             </button>
@@ -198,39 +270,43 @@
               type="button"
               title="Stop run"
               (click)="stopRun(row)"
-              class="text-slate-400 transition-colors hover:text-error"
+              class="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-error-container hover:text-error"
             >
               <mat-icon class="text-[18px]">{{ stopIcon }}</mat-icon>
             </button>
+            <span class="h-7 w-7"></span>
           }
           @case ('Queued') {
             <button
               type="button"
               title="Cancel queued run"
               (click)="stopRun(row)"
-              class="text-slate-400 transition-colors hover:text-error"
+              class="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-error-container hover:text-error"
             >
               <mat-icon class="text-[18px]">{{ stopIcon }}</mat-icon>
             </button>
+            <span class="h-7 w-7"></span>
           }
           @default {
             <button
               type="button"
               title="View details"
               (click)="openDetail(row)"
-              class="text-slate-400 transition-colors hover:text-primary-container"
+              class="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-surface-container-low hover:text-primary"
             >
               <mat-icon class="text-[18px]">{{ viewIcon }}</mat-icon>
             </button>
             @if (exportingId() === asRun(row).id) {
-              <mat-icon class="animate-spin text-[18px] text-primary">progress_activity</mat-icon>
+              <span class="flex h-7 w-7 items-center justify-center">
+                <mat-icon class="animate-spin text-[18px] text-primary">progress_activity</mat-icon>
+              </span>
             } @else {
               <button
                 type="button"
                 title="Export requests + responses to Excel"
-                [disabled]="exportingId() !== null"
                 (click)="exportRun(row)"
-                class="text-slate-400 transition-colors hover:text-primary disabled:opacity-40"
+                [disabled]="exportingId() !== null"
+                class="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-surface-container-low hover:text-primary disabled:opacity-40"
               >
                 <mat-icon class="text-[18px]">{{ exportIcon }}</mat-icon>
               </button>
@@ -242,10 +318,12 @@
             type="button"
             title="Delete run (removes all its data)"
             (click)="askDelete(row)"
-            class="text-slate-400 transition-colors hover:text-error"
+            class="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-error-container hover:text-error"
           >
             <mat-icon class="text-[18px]">{{ deleteIcon }}</mat-icon>
           </button>
+        } @else {
+          <span class="h-7 w-7"></span>
         }
       </div>
     </ng-template>
@@ -287,11 +365,12 @@
     (cancelled)="cancelDelete()"
   >
     <p class="text-body-sm text-on-surface">
-      Delete <span class="font-medium">{{ displayRunId(run.id) }} — {{ run.title }}</span>?
+      Delete <span class="font-medium">{{ displayRunId(run.id) }} — {{ run.title }}</span
+      >?
     </p>
     <p class="mt-2 text-body-sm text-secondary">
-      This permanently removes the run and <span class="font-medium text-error">all its executed responses</span>.
-      This cannot be undone.
+      This permanently removes the run and <span class="font-medium text-error">all its executed responses</span>. This
+      cannot be undone.
     </p>
   </app-modal>
 }

@@ -35,8 +35,11 @@
       </tr>
     </thead>
     <tbody>
-      @for (row of rows(); track $index) {
-        <tr class="h-row-height-md border-b border-outline-variant transition-colors hover:bg-surface-container-low">
+      @for (row of rows(); track $index; let odd = $odd) {
+        <tr
+          class="h-row-height-md border-b border-outline-variant transition-colors hover:bg-surface-container-low"
+          [ngClass]="striped() && odd ? 'bg-slate-50 dark:bg-slate-800/40' : ''"
+        >
           @for (col of columns(); track col.key) {
             <td
               class="px-4 py-2"
