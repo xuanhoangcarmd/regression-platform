@@ -41,9 +41,10 @@ From a report's detail page, **Send Mail** emails the report to the team through
   "compress into a ZIP" choice (the first added file is the PDF report, the next a Test Results ZIP).
   The files are generated when sending; the server enforces the count and the total size cap
   (`Email:MaxAttachmentMb`).
-- The message is sent as text-looking HTML (`**bold**` rendered bold, links clickable, `## Heading`
-  = a bold line) with a plain-text version alongside; **Preview** shows the email as recipients will
-  see it.
+- The message is sent as clean HTML (no banner) with a plain-text version alongside: `## Heading` =
+  a section title, consecutive `**Label:** value` lines = a two-column facts table, `• item` =
+  bullets, `**bold**` anywhere, links clickable, score / risk words coloured; **Preview** shows the
+  email as recipients will see it.
 - The PDF attachment / export can include the compare's **change patterns** (the Compare page's AI
   Insights: change type, path, occurrences, requests, distinct transitions, old → new samples per API).
 - Nothing is persisted; the page shows a short confirmation with the recipient count.

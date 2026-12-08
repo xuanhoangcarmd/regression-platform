@@ -103,6 +103,7 @@ export class ReportEmailTemplateService {
       `Hi team,\n\n` +
       `The regression compare for ${context.projectName} is complete — please review the result and confirm the release.\n\n` +
       this.essentials(context) +
+      `## Recommendation\n` +
       `**Recommendation:** ${this.recommendation(report.riskLevel)} — ${this.recommendationReason(report)}\n\n` +
       this.linksBlock(context) +
       `Please reply to this email with your approval or any concerns.\n\n` +
@@ -127,23 +128,30 @@ export class ReportEmailTemplateService {
   }
 
   /**
-   * The key facts, one bold label per line: report, the two runs (title, environment, language, run date,
-   * sprint), the APIs covered, description (when set), result, summary.
+   * The key facts as three short sections of `**Label:** value` rows (rendered as tables): the report,
+   * the two runs (title, environment, language, run date, sprint) + the APIs covered + description, and
+   * the result (score, risk, request counts, breaking APIs, summary).
    */
   private essentials(context: IReportEmailContext): string {
     const report = context.report;
     const description = report.runBDescription?.trim() || report.runADescription?.trim();
     const changes = report.changedCount + report.addedCount + report.removedCount;
     return (
+      `## Report\n` +
       `**Report:** ${displayReportId(report.id)} — ${report.name}\n` +
-      `**Run A (baseline):** ${this.runLine(report.runATitle, report.runAEnvironment, report.runALanguage, report.runADate, report.runASprint)}\n` +
-      `**Run B (current):** ${this.runLine(report.runBTitle, report.runBEnvironment, report.runBLanguage, report.runBDate, report.runBSprint)}\n` +
+      `**Project:** ${context.projectName}${this.sprint(report) ? ` · Sprint ${this.sprint(report)}` : ''}\n\n` +
+      `## Compared runs\n` +
+      `**Baseline (Run A):** ${this.runLine(report.runATitle, report.runAEnvironment, report.runALanguage, report.runADate, report.runASprint)}\n` +
+      `**Current (Run B):** ${this.runLine(report.runBTitle, report.runBEnvironment, report.runBLanguage, report.runBDate, report.runBSprint)}\n` +
       `**APIs:** ${this.apiList(report)}\n` +
       (description ? `**Description:** ${description}\n` : '') +
-      `**Result:** ${this.score(report)} (${this.scoreBand(report.regressionScore)}) · risk **${report.riskLevel}** · ` +
-      `${this.n(report.totalRequest)} requests: ${this.n(report.unchangedCount)} unchanged, ${this.n(changes)} differ ` +
-      `(${this.n(report.changedCount)} changed, ${this.n(report.addedCount)} added, ${this.n(report.removedCount)} removed), ` +
-      `${this.n(report.failedCount)} failed · **${this.n(report.breakingApiCount)}** API(s) with breaking changes\n` +
+      `\n## Result\n` +
+      `**Score:** ${this.score(report)} (${this.scoreBand(report.regressionScore)})\n` +
+      `**Risk level:** ${report.riskLevel}\n` +
+      `**Requests:** ${this.n(report.totalRequest)} total · ${this.n(report.unchangedCount)} unchanged · ` +
+      `${this.n(changes)} differ (${this.n(report.changedCount)} changed, ${this.n(report.addedCount)} added, ` +
+      `${this.n(report.removedCount)} removed) · ${this.n(report.failedCount)} failed\n` +
+      `**Breaking changes:** ${this.n(report.breakingApiCount)} API(s)\n` +
       `**Summary:** ${this.summary(context)}\n\n`
     );
   }
@@ -183,6 +191,7 @@ export class ReportEmailTemplateService {
 
   private linksBlock(context: IReportEmailContext): string {
     return (
+      `## Links\n` +
       `**Compare ${displayCompareId(context.report.compareJobId)}:** ${context.compareUrl}\n` +
       `**Report ${displayReportId(context.report.id)}:** ${context.reportUrl}\n\n`
     );
@@ -194,16 +203,15 @@ export class ReportEmailTemplateService {
 
   // ---------------- formatting ----------------
 
-  /** One run in a line: title · environment · language · run date · sprint (the unknown parts left out). */
+  /** One run in a line: **title** — environment · language · run date · sprint (the unknown parts left out). */
   private runLine(title: string, environment: string, language: string | null, date: string, sprint: string | null): string {
     const parts = [
-      title,
       environment,
-      language?.trim() ? `language ${language.trim().toUpperCase()}` : '',
-      `ran ${this.date(date)}`,
-      sprint?.trim() ? `sprint ${sprint.trim()}` : '',
-    ];
-    return parts.filter(Boolean).join(' · ');
+      language?.trim() ? `Language ${language.trim().toUpperCase()}` : '',
+      `Ran ${this.date(date)}`,
+      sprint?.trim() ? `Sprint ${sprint.trim()}` : '',
+    ].filter(Boolean);
+    return `**${title}** — ${parts.join(' · ')}`;
   }
 
   /** The APIs the report covers: up to 6 names, then "+N more", with the API and request counts. */
