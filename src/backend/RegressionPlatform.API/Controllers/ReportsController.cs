@@ -1,14 +1,17 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using RegressionPlatform.API.Contracts;
+using RegressionPlatform.Application.Abstractions;
 using RegressionPlatform.Application.Features.Report.Ai.Contracts;
 using RegressionPlatform.Application.Features.Report.Commands.AskReportAiQuestion;
 using RegressionPlatform.Application.Features.Report.Commands.DeleteReport;
 using RegressionPlatform.Application.Features.Report.Commands.GenerateReport;
 using RegressionPlatform.Application.Features.Report.Commands.RegenerateReportAiAnalysis;
+using RegressionPlatform.Application.Features.Report.Commands.SendReportEmail;
 using RegressionPlatform.Application.Features.Report.Contracts;
 using RegressionPlatform.Application.Features.Report.Queries.GetReportAiAnalysis;
 using RegressionPlatform.Application.Features.Report.Queries.GetReportById;
+using RegressionPlatform.Application.Features.Report.Queries.GetReportEmailSettings;
 using RegressionPlatform.Application.Features.Report.Queries.GetReportPerformance;
 using RegressionPlatform.Application.Features.Report.Queries.GetReportPerformanceStats;
 using RegressionPlatform.Application.Features.Report.Queries.GetReports;
@@ -20,6 +23,9 @@ namespace RegressionPlatform.API.Controllers;
 [Route("api/reports")]
 public sealed class ReportsController(ISender sender) : ApiControllerBase
 {
+    /// <summary>Upper bound of one Send-Mail request (attachments + fields); the per-email cap is Email:MaxAttachmentMb.</summary>
+    private const long MaxEmailRequestBytes = 60L * 1024 * 1024;
+
     /// <summary>List a project's reports (newest first) for the Reports screen.</summary>
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyList<ReportListItem>), StatusCodes.Status200OK)]
@@ -77,6 +83,50 @@ public sealed class ReportsController(ISender sender) : ApiControllerBase
         [FromQuery] string projectId,
         CancellationToken cancellationToken
     ) => HandleResult(await sender.Send(new GetReportPerformanceStatsQuery(projectId, id), cancellationToken));
+
+    /// <summary>Whether report emails can be sent (SMTP configured), the sender address and the attachment cap.</summary>
+    [HttpGet("email-settings")]
+    [ProducesResponseType(typeof(ReportEmailSettingsResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetEmailSettings(CancellationToken cancellationToken) =>
+        HandleResult(await sender.Send(new GetReportEmailSettingsQuery(), cancellationToken));
+
+    /// <summary>
+    /// Send the report by email (multipart/form-data: To, Cc, Subject, Body + the exported report files as
+    /// Attachments). Returns the recipient counts; 400 with the reason when delivery is not configured or fails.
+    /// </summary>
+    [HttpPost("{id:long}/email")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(MaxEmailRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxEmailRequestBytes)]
+    [ProducesResponseType(typeof(SendReportEmailResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SendReportEmail(
+        long id,
+        [FromQuery] string projectId,
+        [FromForm] SendReportEmailRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var attachments = new List<EmailAttachment>();
+        foreach (var file in request.Attachments ?? [])
+        {
+            using var buffer = new MemoryStream();
+            await file.CopyToAsync(buffer, cancellationToken);
+            attachments.Add(new EmailAttachment(file.FileName, file.ContentType, buffer.ToArray()));
+        }
+
+        var command = new SendReportEmailCommand(
+            projectId,
+            id,
+            SendReportEmailCommand.SplitAddresses(request.To),
+            SendReportEmailCommand.SplitAddresses(request.Cc),
+            request.Subject,
+            request.Body,
+            attachments
+        );
+        return HandleResult(await sender.Send(command, cancellationToken));
+    }
 
     /// <summary>Run the configured AI provider over the report (AI Analysis tab). Cached per report.</summary>
     [HttpGet("{id:long}/ai-analysis")]

@@ -16,6 +16,7 @@ using RegressionPlatform.Application.Features.Runs;
 using RegressionPlatform.Infrastructure.Ai;
 using RegressionPlatform.Infrastructure.Ai.Providers;
 using RegressionPlatform.Infrastructure.BackgroundJobs;
+using RegressionPlatform.Infrastructure.Email;
 using RegressionPlatform.Infrastructure.Persistence;
 using RegressionPlatform.Infrastructure.Persistence.Repositories;
 using RegressionPlatform.Infrastructure.Security;
@@ -82,6 +83,24 @@ public static class DependencyInjection
             }
             client.Timeout = TimeSpan.FromSeconds(payloadGeneratorOptions.TimeoutSeconds);
         });
+
+        // Outgoing mail (report "Send Mail"): SMTP settings from the Email section; delivery stays disabled
+        // (the UI shows a notice) until Email:Host and Email:FromAddress are set.
+        var emailSection = configuration.GetSection(EmailOptions.SectionName);
+        var emailOptions = new EmailOptions
+        {
+            Host = emailSection["Host"] ?? string.Empty,
+            Port = int.TryParse(emailSection["Port"], out var smtpPort) ? smtpPort : 587,
+            Security = emailSection["Security"] ?? "Auto",
+            UserName = emailSection["UserName"],
+            Password = emailSection["Password"],
+            FromAddress = emailSection["FromAddress"] ?? string.Empty,
+            FromName = emailSection["FromName"] ?? "Regression Platform",
+            MaxAttachmentMb = int.TryParse(emailSection["MaxAttachmentMb"], out var maxAttachmentMb) ? maxAttachmentMb : 25,
+            TimeoutSeconds = int.TryParse(emailSection["TimeoutSeconds"], out var smtpTimeout) ? smtpTimeout : 60,
+        };
+        services.AddSingleton(emailOptions);
+        services.AddScoped<IEmailSender, SmtpEmailSender>();
 
         // Compare execution (background worker): queue + engine.
         services.AddSingleton<CompareExecutionQueue>();
