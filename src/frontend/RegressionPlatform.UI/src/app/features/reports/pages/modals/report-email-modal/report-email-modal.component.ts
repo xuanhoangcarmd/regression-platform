@@ -8,7 +8,7 @@ import {
   input,
   output,
   signal,
-  viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
@@ -29,14 +29,23 @@ import {
 } from '../../../models/report-email.model';
 import { IReportDetail } from '../../../models/report.model';
 import { ReportEmailHtmlService } from '../../../services/report-email-html.service';
+import { ReportExportFormat } from '../../../services/report-export.service';
 import { ReportEmailTemplateService } from '../../../services/report-email-template.service';
 import { ReportEmailService } from '../../../services/report-email.service';
 import { displayReportId } from '../../../services/report.service';
 
+/** One file to attach: which export format it starts on and whether to zip it (ZIP formats stay as they are). */
+interface IAttachmentDraft {
+  id: number;
+  initialFormat: ReportExportFormat;
+  compress: boolean;
+}
+
 /**
  * Send-report-by-email modal: pick a template (fills subject + message, both editable), To / Cc lists,
- * optionally attach the exported report file (same format options as Export, zipped), then send
- * through the server's SMTP. Emits `sent` with the outcome and closes.
+ * attach any number of exported report files (each with the same format options as Export, zipped on
+ * request — e.g. the PDF plus a Test Results ZIP), then send through the server's SMTP. Emits `sent`
+ * with the outcome and closes.
  */
 @Component({
   selector: 'app-report-email-modal',
@@ -56,8 +65,8 @@ export class ReportEmailModalComponent implements OnInit {
   private readonly htmlService = inject(ReportEmailHtmlService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly destroyRef = inject(DestroyRef);
-  /** Present only while "Attach the exported report file" is on. */
-  private readonly exportOptions = viewChild(ReportExportOptionsComponent);
+  /** One per attachment card, in the same order as {@link attachments}. */
+  private readonly exportOptions = viewChildren(ReportExportOptionsComponent);
 
   protected readonly displayReportId = displayReportId;
   protected readonly templates = this.templateService.templates;
@@ -74,8 +83,13 @@ export class ReportEmailModalComponent implements OnInit {
   protected readonly body = signal('');
   /** True once the sender edited the subject or message — templates then stop overwriting them. */
   protected readonly edited = signal(false);
-  protected readonly attach = signal(false);
-  protected readonly compress = signal(true);
+  /** Up to the server's per-email attachment count. Opens with the PDF + a Test Results ZIP. */
+  protected readonly maxAttachments = 5;
+  protected readonly attachments = signal<IAttachmentDraft[]>([
+    { id: 1, initialFormat: 'pdf', compress: false },
+    { id: 2, initialFormat: 'testresults', compress: false },
+  ]);
+  private nextAttachmentId = 3;
   /** Show the message as the recipient will see it (rendered HTML) instead of the editor. */
   protected readonly preview = signal(false);
 
@@ -152,9 +166,25 @@ export class ReportEmailModalComponent implements OnInit {
     this.applyTemplate();
   }
 
-  protected toggleAttach(): void {
-    this.attach.update((on) => !on);
+  protected addAttachment(): void {
+    if (this.attachments().length >= this.maxAttachments) {
+      return;
+    }
+    const first = this.attachments().length === 0;
+    this.attachments.update((list) => [
+      ...list,
+      { id: this.nextAttachmentId++, initialFormat: first ? 'pdf' : 'testresults', compress: !first },
+    ]);
     this.applyTemplate();
+  }
+
+  protected removeAttachment(id: number): void {
+    this.attachments.update((list) => list.filter((item) => item.id !== id));
+    this.applyTemplate();
+  }
+
+  protected toggleCompress(id: number): void {
+    this.attachments.update((list) => list.map((item) => (item.id === id ? { ...item, compress: !item.compress } : item)));
   }
 
   protected onSubjectInput(value: string): void {
@@ -174,13 +204,10 @@ export class ReportEmailModalComponent implements OnInit {
     this.sending.set(true);
     this.errorMessage.set(null);
 
-    let attachment: IReportEmailAttachment | null = null;
-    if (this.attach()) {
-      attachment = await this.buildAttachment();
-      if (!attachment) {
-        this.finishSending();
-        return;
-      }
+    const attachments = await this.buildAttachments();
+    if (!attachments) {
+      this.finishSending();
+      return;
     }
 
     this.sendingStep.set('Sending…');
@@ -192,7 +219,7 @@ export class ReportEmailModalComponent implements OnInit {
       htmlBody: this.renderHtml(this.body()),
     };
     this.emailService
-      .send(this.report().id, draft, attachment)
+      .send(this.report().id, draft, attachments)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result) => {
@@ -212,34 +239,36 @@ export class ReportEmailModalComponent implements OnInit {
       });
   }
 
-  /** Builds the attachment from the export options; null (with the error shown) when it fails or is too big. */
-  private async buildAttachment(): Promise<IReportEmailAttachment | null> {
-    const options = this.exportOptions();
-    if (!options) {
-      return null;
-    }
-    this.sendingStep.set('Generating the report file…');
-    try {
-      const attachment = await this.emailService.buildAttachment(
-        this.report(),
-        this.projectName(),
-        options.buildRequest(),
-        this.compress(),
-      );
-      const sizeMb = attachment.blob.size / 1024 / 1024;
-      if (sizeMb > this.attachmentLimitMb()) {
-        this.errorMessage.set(
-          `The attachment is ${Math.round(sizeMb * 10) / 10} MB; the limit is ${this.attachmentLimitMb()} MB. ` +
-            'Choose a smaller format or send without the file.',
+  /** Builds every attachment from its export options; null (with the error shown) when one fails or they are too big. */
+  private async buildAttachments(): Promise<IReportEmailAttachment[] | null> {
+    const drafts = this.attachments();
+    const pickers = this.exportOptions();
+    const built: IReportEmailAttachment[] = [];
+    for (let index = 0; index < drafts.length; index++) {
+      const picker = pickers[index];
+      if (!picker) {
+        continue;
+      }
+      this.sendingStep.set(`Generating file ${index + 1} of ${drafts.length}…`);
+      try {
+        built.push(
+          await this.emailService.buildAttachment(this.report(), this.projectName(), picker.buildRequest(), drafts[index].compress),
         );
+      } catch (error) {
+        console.error('Building an email attachment failed', error);
+        this.errorMessage.set(`Generating file ${index + 1} failed. Try another format or remove it.`);
         return null;
       }
-      return attachment;
-    } catch (error) {
-      console.error('Building the email attachment failed', error);
-      this.errorMessage.set('Generating the report file failed. Try another format or send without the attachment.');
+    }
+    const totalMb = built.reduce((sum, attachment) => sum + attachment.blob.size, 0) / 1024 / 1024;
+    if (totalMb > this.attachmentLimitMb()) {
+      this.errorMessage.set(
+        `The attachments total ${Math.round(totalMb * 10) / 10} MB; the limit is ${this.attachmentLimitMb()} MB. ` +
+          'Choose smaller formats or remove a file.',
+      );
       return null;
     }
+    return this.emailService.uniqueFileNames(built);
   }
 
   private renderHtml(markup: string): string {
@@ -274,7 +303,7 @@ export class ReportEmailModalComponent implements OnInit {
       projectName: this.projectName(),
       ...this.emailService.links(this.report()),
       ai: this.ai(),
-      attachment: this.attach(),
+      attachmentCount: this.attachments().length,
     };
   }
 }

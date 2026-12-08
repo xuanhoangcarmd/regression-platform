@@ -216,7 +216,12 @@ export class ReportEmailTemplateService {
   }
 
   private attachmentLine(context: IReportEmailContext): string {
-    return context.attachment ? `**Attachment:** the exported report file is attached to this email.\n\n` : '';
+    if (context.attachmentCount <= 0) {
+      return '';
+    }
+    return context.attachmentCount === 1
+      ? `**Attachment:** the exported report file is attached to this email.\n\n`
+      : `**Attachments:** ${context.attachmentCount} exported report files are attached to this email.\n\n`;
   }
 
   private signature(): string {

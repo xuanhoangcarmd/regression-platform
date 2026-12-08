@@ -127,15 +127,31 @@ export class ReportEmailService {
     return { blob, fileName: `${file.fileName.replace(/\.[^.]+$/, '')}.zip` };
   }
 
-  /** Sends the composed email (multipart: fields, both body variants + the optional attachment). */
-  send(reportId: number, draft: IReportEmailDraft, attachment: IReportEmailAttachment | null): Observable<IReportEmailSendResult> {
+  /** Makes every file name distinct (`name-2.pdf`…) so two attachments of the same format do not collide. */
+  uniqueFileNames(attachments: IReportEmailAttachment[]): IReportEmailAttachment[] {
+    const used = new Set<string>();
+    return attachments.map((attachment) => {
+      const dot = attachment.fileName.lastIndexOf('.');
+      const base = dot > 0 ? attachment.fileName.slice(0, dot) : attachment.fileName;
+      const extension = dot > 0 ? attachment.fileName.slice(dot) : '';
+      let fileName = attachment.fileName;
+      for (let n = 2; used.has(fileName.toLowerCase()); n++) {
+        fileName = `${base}-${n}${extension}`;
+      }
+      used.add(fileName.toLowerCase());
+      return { blob: attachment.blob, fileName };
+    });
+  }
+
+  /** Sends the composed email (multipart: fields, both body variants + the attachments). */
+  send(reportId: number, draft: IReportEmailDraft, attachments: IReportEmailAttachment[]): Observable<IReportEmailSendResult> {
     const form = new FormData();
     form.set('to', draft.to.join(', '));
     form.set('cc', draft.cc.join(', '));
     form.set('subject', draft.subject);
     form.set('body', draft.body);
     form.set('htmlBody', draft.htmlBody);
-    if (attachment) {
+    for (const attachment of attachments) {
       form.append('attachments', attachment.blob, attachment.fileName);
     }
     return this.api.sendEmail(reportId, form);

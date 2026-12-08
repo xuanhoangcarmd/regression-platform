@@ -38,8 +38,8 @@ export interface IReportEmailContext {
   reportUrl: string;
   /** The stored AI analysis, when one has been generated (never triggers a fresh AI run). */
   ai: IReportAiAnalysis | null;
-  /** True when the exported report file will be attached (templates mention it). */
-  attachment: boolean;
+  /** How many exported report files will be attached (templates mention them). */
+  attachmentCount: number;
 }
 
 /** A rendered template: the subject line and the plain-text message. */

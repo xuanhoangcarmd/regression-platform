@@ -34,9 +34,10 @@ From a report's detail page, **Send Mail** emails the report to the team through
   are rejected), pre-filled with the default lists configured on the server (`Email:DefaultTo` /
   `Email:DefaultCc`); the sender's additions are remembered per project in the browser, and *Reset to
   default lists* restores the configured ones.
-- **Attachment** — optionally attach the exported report file, choosing the format and options exactly
-  as in **Export** (PDF, Excel, Test Results, Live Data Result, JSON); PDF / Excel / JSON can be zipped.
-  The file is generated when sending; the server enforces the attachment cap (`Email:MaxAttachmentMb`).
+- **Attachments** — up to 5 exported report files, each with its own format and options exactly as in
+  **Export** (PDF, Excel, Test Results, Live Data Result, JSON) and its own "compress into a ZIP" choice;
+  the modal opens with the PDF report plus a Test Results ZIP. The files are generated when sending; the
+  server enforces the count and the total size cap (`Email:MaxAttachmentMb`).
 - The message supports a light formatting (`## Heading`, `**bold**`, `• bullet`); **Preview** shows
   the email as recipients will see it — a branded HTML layout (title band with project + report id,
   section headings, bold labels, clickable links, footer), with a plain-text version alongside.

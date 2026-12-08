@@ -174,26 +174,57 @@
       }
     </div>
 
-    <!-- Attachment -->
+    <!-- Attachments: any number of exported files, each with its own format / options (e.g. PDF + Test Results ZIP) -->
     <div class="border-t border-outline-variant pt-4">
-      <label class="flex cursor-pointer items-center gap-2">
-        <input type="checkbox" class="h-4 w-4 accent-primary-container" [checked]="attach()" [disabled]="sending()" (change)="toggleAttach()" />
-        <span class="text-body-sm font-semibold text-on-surface">Attach the exported report file</span>
-      </label>
-      @if (attach()) {
+      <div class="flex items-center justify-between">
+        <p class="text-body-sm font-semibold text-on-surface">
+          Attachments <span class="font-normal text-secondary">({{ attachments().length }}/{{ maxAttachments }})</span>
+        </p>
+        @if (attachments().length < maxAttachments) {
+          <button
+            type="button"
+            class="inline-flex items-center gap-1 text-body-sm font-medium text-primary hover:underline disabled:opacity-50"
+            [disabled]="sending()"
+            (click)="addAttachment()"
+          >
+            <mat-icon class="text-[18px]">add</mat-icon>
+            Add file
+          </button>
+        }
+      </div>
+      @if (!attachments().length) {
+        <p class="mt-1 text-label-xs font-label-xs text-secondary">
+          No file attached. Add a file to send the PDF report, a Test Results ZIP, an Excel workbook… — each with its own
+          format and options.
+        </p>
+      }
+      @for (item of attachments(); track item.id; let i = $index) {
         <div class="mt-3 rounded-lg border border-outline-variant p-3">
-          <app-report-export-options />
+          <div class="mb-2 flex items-center justify-between">
+            <span class="text-body-sm font-medium text-on-surface">File {{ i + 1 }}</span>
+            <button
+              type="button"
+              class="inline-flex items-center gap-1 text-label-xs font-label-xs text-secondary hover:text-error disabled:opacity-50"
+              aria-label="Remove file"
+              [disabled]="sending()"
+              (click)="removeAttachment(item.id)"
+            >
+              <mat-icon class="text-[16px]">delete</mat-icon>
+              Remove
+            </button>
+          </div>
+          <app-report-export-options [initialFormat]="item.initialFormat" />
           <label class="mt-4 flex cursor-pointer items-center gap-2 border-t border-outline-variant pt-3">
-            <input type="checkbox" class="h-4 w-4 accent-primary-container" [checked]="compress()" [disabled]="sending()" (change)="compress.set(!compress())" />
+            <input type="checkbox" class="h-4 w-4 accent-primary-container" [checked]="item.compress" [disabled]="sending()" (change)="toggleCompress(item.id)" />
             <span class="text-body-sm text-on-surface">
               Compress into a ZIP <span class="text-secondary">(PDF / Excel / JSON — the ZIP formats are sent as they are)</span>
             </span>
           </label>
-          <p class="mt-2 text-label-xs font-label-xs text-secondary">
-            The file is generated when you press Send Email. Attachments up to {{ attachmentLimitMb() }} MB.
-          </p>
         </div>
       }
+      <p class="mt-2 text-label-xs font-label-xs text-secondary">
+        Files are generated when you press Send Email. Up to {{ maxAttachments }} files, {{ attachmentLimitMb() }} MB in total.
+      </p>
     </div>
 
     @if (sending() && sendingStep(); as step) {

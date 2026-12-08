@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 import { IReportExportOptions, ReportExportFormat, TestResultsOutput } from '../../services/report-export.service';
@@ -35,7 +35,10 @@ interface FormatOption {
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './report-export-options.component.html',
 })
-export class ReportExportOptionsComponent {
+export class ReportExportOptionsComponent implements OnInit {
+  /** The format pre-selected when the picker opens (Test Results starts in its ZIP output). */
+  readonly initialFormat = input<ReportExportFormat>('pdf');
+
   protected readonly selectedFormat = signal<ReportExportFormat>('pdf');
   protected readonly includeCharts = signal(true);
   protected readonly includeDetailed = signal(true);
@@ -95,6 +98,13 @@ export class ReportExportOptionsComponent {
     { value: 'livedata', title: 'Live Data Result (ZIP)', desc: 'Flat template (Index, Test Case Id, Field, Status…) with request + both responses as linked .json files', icon: 'biotech', accent: 'bg-sky-50 text-sky-700' },
     { value: 'json', title: 'JSON File', desc: 'Structured report data as JSON', icon: 'data_object', accent: 'bg-violet-50 text-violet-600' },
   ];
+
+  ngOnInit(): void {
+    this.selectedFormat.set(this.initialFormat());
+    if (this.initialFormat() === 'testresults') {
+      this.testResultsOutput.set('file');
+    }
+  }
 
   protected addContextRule(): void {
     this.contextRules.update((rules) => [...rules, { target: '', fields: '' }]);
