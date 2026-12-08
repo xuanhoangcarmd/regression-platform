@@ -90,6 +90,12 @@
             Generating file…
           </span>
         }
+        @if (emailStatus(); as status) {
+          <span class="flex items-center gap-1.5 text-body-sm text-green-700">
+            <mat-icon class="text-[16px]">check_circle</mat-icon>
+            {{ status }}
+          </span>
+        }
         <app-button variant="secondary" size="sm" [icon]="aiIcon" (click)="activeTab.set('ai')">AI Summary</app-button>
         <app-button variant="secondary" size="sm" [icon]="pdfIcon" (click)="openPreviewPdf()">Preview PDF</app-button>
         <app-button variant="secondary" size="sm" [icon]="exportIcon" (click)="exportOpen.set(true)">Export</app-button>
@@ -108,10 +114,16 @@
 
     <!-- Runs + link back to the source compare -->
     <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-body-sm text-on-surface">
-      <span class="flex items-center gap-2">
+      <span class="flex flex-wrap items-center gap-2">
         <span class="font-medium">{{ report.runATitle }}</span>
+        <span class="rounded-full bg-surface-container px-2 py-0.5 text-label-xs font-label-xs text-secondary">
+          {{ report.runAEnvironment }}@if (report.runASprint) { · {{ report.runASprint }} }
+        </span>
         <mat-icon class="text-[16px] text-secondary">{{ compareIcon }}</mat-icon>
         <span class="font-medium">{{ report.runBTitle }}</span>
+        <span class="rounded-full bg-surface-container px-2 py-0.5 text-label-xs font-label-xs text-secondary">
+          {{ report.runBEnvironment }}@if (report.runBSprint) { · {{ report.runBSprint }} }
+        </span>
       </span>
       <button type="button" (click)="viewCompare()" class="inline-flex items-center gap-1 text-primary hover:underline">
         View Compare ({{ displayCompareId(report.compareJobId) }})
@@ -437,9 +449,14 @@
     />
   }
 
-  <!-- Email modal (UI only — sending not wired up yet) -->
+  <!-- Send Mail modal -->
   @if (emailOpen()) {
-    <app-report-email-modal [report]="report" [projectName]="projectName()" (closed)="emailOpen.set(false)" />
+    <app-report-email-modal
+      [report]="report"
+      [projectName]="projectName()"
+      (sent)="onEmailSent($event)"
+      (closed)="emailOpen.set(false)"
+    />
   }
 
   <!-- Preview PDF modal -->

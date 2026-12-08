@@ -13,3 +13,4 @@ export * from './data-table/cell-template.directive';
 export * from './data-table/header-template.directive';
 export * from './data-table/data-table.component';
 export * from './combobox/combobox.component';
+export * from './chip-input/chip-input.component';

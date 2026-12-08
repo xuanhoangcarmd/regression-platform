@@ -5,6 +5,7 @@ import { Observable } from 'rxjs';
 import { ProjectContextService } from '@core/services';
 
 import { environment } from '../../../../environments/environment';
+import { IReportEmailSendResult, IReportEmailSettings } from '../models/report-email.model';
 import {
   IReportDetail,
   IReportGenerate,
@@ -48,6 +49,19 @@ export class ReportApiService {
     return this.http.get<IReportPerformanceStats>(`${this.baseUrl}/${id}/performance-stats`, {
       params: this.projectParams(),
     });
+  }
+
+  /** Whether the server can send report emails (SMTP configured), the sender address and the attachment cap. */
+  getEmailSettings(): Observable<IReportEmailSettings> {
+    return this.http.get<IReportEmailSettings>(`${this.baseUrl}/email-settings`);
+  }
+
+  /**
+   * Sends the report by email. `form` is multipart/form-data with the fields `to`, `cc`, `subject`, `body`
+   * and the exported file(s) under `attachments` (see {@link ReportEmailService}).
+   */
+  sendEmail(id: number, form: FormData): Observable<IReportEmailSendResult> {
+    return this.http.post<IReportEmailSendResult>(`${this.baseUrl}/${id}/email`, form, { params: this.projectParams() });
   }
 
   private projectParams(): HttpParams {

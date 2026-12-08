@@ -1,81 +1,226 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
+import { catchError, forkJoin, of } from 'rxjs';
 
-import { ModalComponent } from '@shared/components';
+import { IProblemDetails } from '@core/models';
+import { ChipInputComponent, ModalComponent } from '@shared/components';
 
+import { ReportExportOptionsComponent } from '../../../components/report-export-options/report-export-options.component';
+import { IReportAiAnalysis } from '../../../models/report-ai.model';
+import {
+  IReportEmailAttachment,
+  IReportEmailContext,
+  IReportEmailSendResult,
+  IReportEmailSettings,
+  ReportEmailTemplateId,
+} from '../../../models/report-email.model';
 import { IReportDetail } from '../../../models/report.model';
+import { ReportEmailTemplateService } from '../../../services/report-email-template.service';
+import { ReportEmailService } from '../../../services/report-email.service';
 import { displayReportId } from '../../../services/report.service';
 
-/** Compose-and-send-report-by-email modal. UI only — sending is not wired up yet (coming soon). */
+/**
+ * Send-report-by-email modal: pick a template (fills subject + message, both editable), To / Cc lists,
+ * optionally attach the exported report file (same format options as Export, zipped), then send
+ * through the server's SMTP. Emits `sent` with the outcome and closes.
+ */
 @Component({
   selector: 'app-report-email-modal',
   standalone: true,
-  imports: [MatIconModule, ModalComponent],
+  imports: [MatIconModule, ModalComponent, ChipInputComponent, ReportExportOptionsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './report-email-modal.component.html',
 })
-export class ReportEmailModalComponent {
+export class ReportEmailModalComponent implements OnInit {
   readonly report = input.required<IReportDetail>();
   readonly projectName = input<string>('');
   readonly closed = output<void>();
+  readonly sent = output<IReportEmailSendResult>();
+
+  private readonly emailService = inject(ReportEmailService);
+  private readonly templateService = inject(ReportEmailTemplateService);
+  private readonly destroyRef = inject(DestroyRef);
+  /** Present only while "Attach the exported report file" is on. */
+  private readonly exportOptions = viewChild(ReportExportOptionsComponent);
 
   protected readonly displayReportId = displayReportId;
+  protected readonly templates = this.templateService.templates;
+  protected readonly emailValidator = (value: string): string | null => this.emailService.validateAddress(value);
 
-  /** Recipient chips — locally editable; not submitted anywhere yet. */
-  protected readonly recipients = signal<string[]>([]);
-  protected readonly draftRecipient = signal('');
+  protected readonly settings = signal<IReportEmailSettings | null>(null);
+  protected readonly settingsFailed = signal(false);
+  protected readonly ai = signal<IReportAiAnalysis | null>(null);
 
-  protected readonly subject = computed(
+  protected readonly templateId = signal<ReportEmailTemplateId>('standard');
+  protected readonly to = signal<string[]>([]);
+  protected readonly cc = signal<string[]>([]);
+  protected readonly subject = signal('');
+  protected readonly body = signal('');
+  /** True once the sender edited the subject or message — templates then stop overwriting them. */
+  protected readonly edited = signal(false);
+  protected readonly attach = signal(false);
+  protected readonly compress = signal(true);
+
+  protected readonly sending = signal(false);
+  protected readonly sendingStep = signal<string | null>(null);
+  protected readonly errorMessage = signal<string | null>(null);
+
+  protected readonly configured = computed(() => this.settings()?.configured ?? false);
+  protected readonly attachmentLimitMb = computed(() => this.settings()?.maxAttachmentMb ?? 25);
+  protected readonly canSend = computed(
     () =>
-      `[${this.projectName()}] Regression Report ${displayReportId(this.report().id)} — ` +
-      `${this.report().runATitle} vs ${this.report().runBTitle}`,
+      this.configured() &&
+      !this.sending() &&
+      this.to().length > 0 &&
+      this.subject().trim().length > 0 &&
+      this.body().trim().length > 0,
   );
 
-  protected readonly message = computed(() => {
-    const report = this.report();
-    const changed = report.changedCount + report.addedCount + report.removedCount + report.failedCount;
-    const total = Math.max(report.totalRequest, 1);
-    const changedPct = Math.round((changed / total) * 100);
-    return (
-      `Hello team,\n\n` +
-      `Please find attached the regression report for ${report.runATitle} vs ${report.runBTitle}.\n\n` +
-      `Summary:\n` +
-      `- Regression Score: ${this.round1(report.regressionScore)}% (${this.scoreBand(report.regressionScore)})\n` +
-      `- Total Requests: ${report.totalRequest.toLocaleString()}\n` +
-      `- Changed Requests: ${changed.toLocaleString()} (${changedPct}%)\n` +
-      `- Breaking Changes: ${report.breakingApiCount} APIs\n\n` +
-      `Please review the breaking changes before deployment.\n\n` +
-      `Best regards,\n` +
-      `Regression Platform`
-    );
-  });
+  ngOnInit(): void {
+    const remembered = this.emailService.loadRecipients();
+    this.to.set(remembered.to);
+    this.cc.set(remembered.cc);
+    // Render right away (without the AI summary) so the modal never opens empty; re-render once it is known.
+    this.applyTemplate();
 
-  /** Attachment toggles (visual only). */
-  protected readonly includePdf = signal(true);
-  protected readonly includeExcel = signal(true);
-  protected readonly includeAiSummary = signal(true);
-  protected readonly includeCompareLink = signal(false);
+    forkJoin({
+      settings: this.emailService.getSettings().pipe(catchError(() => of(null))),
+      ai: this.emailService.getStoredAnalysis(this.report().id),
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ settings, ai }) => {
+        this.settings.set(settings);
+        this.settingsFailed.set(settings === null);
+        this.ai.set(ai);
+        this.applyTemplate();
+      });
+  }
 
-  protected addRecipient(): void {
-    const value = this.draftRecipient().trim().replace(/,$/, '');
-    if (value && !this.recipients().includes(value)) {
-      this.recipients.update((list) => [...list, value]);
+  protected selectTemplate(id: ReportEmailTemplateId): void {
+    this.templateId.set(id);
+    this.edited.set(false);
+    this.applyTemplate();
+  }
+
+  protected resetToTemplate(): void {
+    this.edited.set(false);
+    this.applyTemplate();
+  }
+
+  protected toggleAttach(): void {
+    this.attach.update((on) => !on);
+    this.applyTemplate();
+  }
+
+  protected onSubjectInput(value: string): void {
+    this.subject.set(value);
+    this.edited.set(true);
+  }
+
+  protected onBodyInput(value: string): void {
+    this.body.set(value);
+    this.edited.set(true);
+  }
+
+  protected async send(): Promise<void> {
+    if (!this.canSend()) {
+      return;
     }
-    this.draftRecipient.set('');
+    this.sending.set(true);
+    this.errorMessage.set(null);
+
+    let attachment: IReportEmailAttachment | null = null;
+    if (this.attach()) {
+      attachment = await this.buildAttachment();
+      if (!attachment) {
+        this.finishSending();
+        return;
+      }
+    }
+
+    this.sendingStep.set('Sending…');
+    const draft = { to: this.to(), cc: this.cc(), subject: this.subject().trim(), body: this.body() };
+    this.emailService
+      .send(this.report().id, draft, attachment)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          this.emailService.saveRecipients({ to: draft.to, cc: draft.cc });
+          this.finishSending();
+          this.sent.emit(result);
+          this.closed.emit();
+        },
+        error: (problem: IProblemDetails) => {
+          this.errorMessage.set(this.emailService.describeProblem(problem));
+          this.finishSending();
+        },
+      });
   }
 
-  protected removeRecipient(email: string): void {
-    this.recipients.update((list) => list.filter((item) => item !== email));
+  /** Builds the attachment from the export options; null (with the error shown) when it fails or is too big. */
+  private async buildAttachment(): Promise<IReportEmailAttachment | null> {
+    const options = this.exportOptions();
+    if (!options) {
+      return null;
+    }
+    this.sendingStep.set('Generating the report file…');
+    try {
+      const attachment = await this.emailService.buildAttachment(
+        this.report(),
+        this.projectName(),
+        options.buildRequest(),
+        this.compress(),
+      );
+      const sizeMb = attachment.blob.size / 1024 / 1024;
+      if (sizeMb > this.attachmentLimitMb()) {
+        this.errorMessage.set(
+          `The attachment is ${Math.round(sizeMb * 10) / 10} MB; the limit is ${this.attachmentLimitMb()} MB. ` +
+            'Choose a smaller format or send without the file.',
+        );
+        return null;
+      }
+      return attachment;
+    } catch (error) {
+      console.error('Building the email attachment failed', error);
+      this.errorMessage.set('Generating the report file failed. Try another format or send without the attachment.');
+      return null;
+    }
   }
 
-  private scoreBand(score: number): string {
-    if (score >= 95) return 'Excellent';
-    if (score >= 85) return 'Good';
-    if (score >= 70) return 'Warning';
-    return 'Critical';
+  private finishSending(): void {
+    this.sending.set(false);
+    this.sendingStep.set(null);
   }
 
-  private round1(value: number): number {
-    return Math.round(value * 10) / 10;
+  /** Fills subject + message from the selected template, unless the sender already edited them. */
+  private applyTemplate(): void {
+    if (this.edited()) {
+      return;
+    }
+    const content = this.templateService.render(this.templateId(), this.context());
+    this.subject.set(content.subject);
+    this.body.set(content.body);
+  }
+
+  private context(): IReportEmailContext {
+    return {
+      report: this.report(),
+      projectName: this.projectName(),
+      ...this.emailService.links(this.report()),
+      ai: this.ai(),
+      attachment: this.attach(),
+    };
   }
 }

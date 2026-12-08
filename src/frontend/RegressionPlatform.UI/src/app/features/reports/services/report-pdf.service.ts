@@ -61,12 +61,32 @@ export class ReportPdfService {
     return `${displayReportId(report.id)}.pdf`;
   }
 
+  /** The PDF as a blob object URL (preview iframe / download anchor). The caller owns revoking it. */
   buildObjectUrl(
     report: IReportDetail,
     context: IReportPdfContext,
     options?: IReportPdfOptions,
     ai?: IReportAiAnalysis | null,
   ): string {
+    return this.buildDocument(report, context, options, ai).output('bloburl').toString();
+  }
+
+  /** The PDF as a Blob (e.g. to attach it to an email). */
+  buildBlob(
+    report: IReportDetail,
+    context: IReportPdfContext,
+    options?: IReportPdfOptions,
+    ai?: IReportAiAnalysis | null,
+  ): Blob {
+    return this.buildDocument(report, context, options, ai).output('blob');
+  }
+
+  private buildDocument(
+    report: IReportDetail,
+    context: IReportPdfContext,
+    options?: IReportPdfOptions,
+    ai?: IReportAiAnalysis | null,
+  ): jsPDF {
     const includeCharts = options?.includeCharts ?? true;
     const includeDetailed = options?.includeDetailed ?? true;
 
@@ -253,7 +273,7 @@ export class ReportPdfService {
     }
 
     this.drawFooter(doc, report, context, pageWidth, margin);
-    return doc.output('bloburl').toString();
+    return doc;
   }
 
   /** Renders the stored AI analysis on its own page: summary, risk, findings, recommendations. */

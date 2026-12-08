@@ -1,0 +1,64 @@
+import { IReportAiAnalysis } from './report-ai.model';
+import { IReportDetail } from './report.model';
+
+/** Whether the server can send report emails, from which address, and the attachment cap (mirrors the API). */
+export interface IReportEmailSettings {
+  configured: boolean;
+  fromAddress: string | null;
+  maxAttachmentMb: number;
+}
+
+/** Outcome of a sent report email (mirrors the API). */
+export interface IReportEmailSendResult {
+  recipientCount: number;
+  ccCount: number;
+  fromAddress: string;
+}
+
+export type ReportEmailTemplateId = 'standard' | 'brief' | 'detailed' | 'signoff';
+
+/** One of the fixed mail templates the sender picks from (the rendered text stays editable). */
+export interface IReportEmailTemplate {
+  id: ReportEmailTemplateId;
+  name: string;
+  description: string;
+  icon: string;
+}
+
+/** Everything a template needs to render its subject + message. */
+export interface IReportEmailContext {
+  report: IReportDetail;
+  projectName: string;
+  compareUrl: string;
+  reportUrl: string;
+  /** The stored AI analysis, when one has been generated (never triggers a fresh AI run). */
+  ai: IReportAiAnalysis | null;
+  /** True when the exported report file will be attached (templates mention it). */
+  attachment: boolean;
+}
+
+/** A rendered template: the subject line and the plain-text message. */
+export interface IReportEmailContent {
+  subject: string;
+  body: string;
+}
+
+/** What the sender composed: recipient lists + the (possibly edited) subject and message. */
+export interface IReportEmailDraft {
+  to: string[];
+  cc: string[];
+  subject: string;
+  body: string;
+}
+
+/** The exported report file to attach (already zipped when requested). */
+export interface IReportEmailAttachment {
+  blob: Blob;
+  fileName: string;
+}
+
+/** The To / Cc lists remembered per project in this browser. */
+export interface IReportEmailRecipients {
+  to: string[];
+  cc: string[];
+}
