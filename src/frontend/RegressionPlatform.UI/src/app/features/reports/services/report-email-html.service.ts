@@ -41,7 +41,7 @@ export class ReportEmailHtmlService {
     return (
       `<!DOCTYPE html><html><head><meta charset="utf-8"></head>` +
       `<body style="margin:0;padding:16px;background:#ffffff;">` +
-      `<div style="${ReportEmailHtmlService.font}font-size:14px;line-height:1.5;color:${ReportEmailHtmlService.ink};max-width:760px;">` +
+      `<div style="${ReportEmailHtmlService.font}font-size:16px;line-height:1.55;color:${ReportEmailHtmlService.ink};max-width:800px;">` +
       `${this.renderContent(markup)}</div></body></html>`
     );
   }
@@ -100,7 +100,7 @@ export class ReportEmailHtmlService {
         flushAll();
         html.push(
           `<p style="margin:18px 0 8px;padding-bottom:4px;border-bottom:1px solid #e2e8f0;` +
-            `font-size:12px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;color:${ReportEmailHtmlService.muted};">` +
+            `font-size:13px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;color:${ReportEmailHtmlService.muted};">` +
             `${this.inline(heading[1])}</p>`,
         );
         continue;
@@ -111,8 +111,8 @@ export class ReportEmailHtmlService {
         flushItems();
         rows.push(
           `<tr>` +
-            `<td style="padding:4px 14px 4px 0;width:150px;vertical-align:top;white-space:nowrap;font-weight:700;color:#0f172a;">${this.inline(row[1])}</td>` +
-            `<td style="padding:4px 0;vertical-align:top;color:#334155;">${this.toned(row[1], this.inline(row[2]))}</td>` +
+            `<td style="padding:5px 14px 5px 0;width:165px;vertical-align:top;white-space:nowrap;font-weight:700;color:#0f172a;">${this.inline(row[1])}</td>` +
+            `<td style="padding:5px 0;vertical-align:top;color:#334155;">${this.toned(row[1], this.inline(row[2]))}</td>` +
             `</tr>`,
         );
         continue;
