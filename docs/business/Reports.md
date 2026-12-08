@@ -37,5 +37,9 @@ From a report's detail page, **Send Mail** emails the report to the team through
 - **Attachment** — optionally attach the exported report file, choosing the format and options exactly
   as in **Export** (PDF, Excel, Test Results, Live Data Result, JSON); PDF / Excel / JSON can be zipped.
   The file is generated when sending; the server enforces the attachment cap (`Email:MaxAttachmentMb`).
-- The email is sent as text + HTML (links clickable). Nothing is persisted; the page shows a short
-  confirmation with the recipient count.
+- The message supports a light formatting (`## Heading`, `**bold**`, `• bullet`); **Preview** shows
+  the email as recipients will see it — a branded HTML layout (title band with project + report id,
+  section headings, bold labels, clickable links, footer), with a plain-text version alongside.
+- The PDF attachment / export can include the compare's **change patterns** (the Compare page's AI
+  Insights: change type, path, occurrences, requests, distinct transitions, old → new samples per API).
+- Nothing is persisted; the page shows a short confirmation with the recipient count.

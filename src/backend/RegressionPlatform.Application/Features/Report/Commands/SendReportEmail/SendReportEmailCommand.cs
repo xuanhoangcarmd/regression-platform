@@ -6,8 +6,9 @@ using RegressionPlatform.Shared.Results;
 namespace RegressionPlatform.Application.Features.Report.Commands.SendReportEmail;
 
 /// <summary>
-/// Sends a report by email: the subject + plain-text message composed in the Send Mail modal, to the
-/// To / Cc lists, with the optional exported report file(s) attached. Nothing is persisted.
+/// Sends a report by email: the subject + message composed in the Send Mail modal (plain text, plus the
+/// HTML rendering the UI made of it — built server-side from the text when absent), to the To / Cc lists,
+/// with the optional exported report file(s) attached. Nothing is persisted.
 /// </summary>
 public sealed record SendReportEmailCommand(
     string ProjectCode,
@@ -16,6 +17,7 @@ public sealed record SendReportEmailCommand(
     IReadOnlyList<string> Cc,
     string Subject,
     string Body,
+    string? HtmlBody,
     IReadOnlyList<EmailAttachment> Attachments
 ) : IRequest<Result<SendReportEmailResponse>>
 {

@@ -57,7 +57,7 @@ public sealed class SendReportEmailCommandHandler(
             cc,
             request.Subject.Trim(),
             request.Body,
-            ReportEmailBodyFormatter.ToHtml(request.Body),
+            string.IsNullOrWhiteSpace(request.HtmlBody) ? ReportEmailBodyFormatter.ToHtml(request.Body) : request.HtmlBody,
             request.Attachments
         );
 

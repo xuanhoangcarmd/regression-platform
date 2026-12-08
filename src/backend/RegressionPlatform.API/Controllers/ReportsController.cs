@@ -91,8 +91,8 @@ public sealed class ReportsController(ISender sender) : ApiControllerBase
         HandleResult(await sender.Send(new GetReportEmailSettingsQuery(), cancellationToken));
 
     /// <summary>
-    /// Send the report by email (multipart/form-data: To, Cc, Subject, Body + the exported report files as
-    /// Attachments). Returns the recipient counts; 400 with the reason when delivery is not configured or fails.
+    /// Send the report by email (multipart/form-data: To, Cc, Subject, Body, optional HtmlBody + the exported
+    /// report files as Attachments). Returns the recipient counts; 400 with the reason when delivery is not configured or fails.
     /// </summary>
     [HttpPost("{id:long}/email")]
     [Consumes("multipart/form-data")]
@@ -123,6 +123,7 @@ public sealed class ReportsController(ISender sender) : ApiControllerBase
             SendReportEmailCommand.SplitAddresses(request.Cc),
             request.Subject,
             request.Body,
+            request.HtmlBody,
             attachments
         );
         return HandleResult(await sender.Send(command, cancellationToken));

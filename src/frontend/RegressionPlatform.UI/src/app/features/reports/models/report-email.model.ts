@@ -48,12 +48,15 @@ export interface IReportEmailContent {
   body: string;
 }
 
-/** What the sender composed: recipient lists + the (possibly edited) subject and message. */
+/** What the sender composed: recipient lists + the (possibly edited) subject and message (both body variants). */
 export interface IReportEmailDraft {
   to: string[];
   cc: string[];
   subject: string;
+  /** The message as plain text (markup stripped) — the text/plain part. */
   body: string;
+  /** The message rendered as the HTML email (title band, headings, bold, links). */
+  htmlBody: string;
 }
 
 /** The exported report file to attach (already zipped when requested). */

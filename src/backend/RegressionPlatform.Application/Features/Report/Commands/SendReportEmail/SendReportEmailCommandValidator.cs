@@ -6,6 +6,7 @@ public sealed class SendReportEmailCommandValidator : AbstractValidator<SendRepo
 {
     public const int MaxSubjectLength = 300;
     public const int MaxBodyLength = 50_000;
+    public const int MaxHtmlBodyLength = 400_000;
     public const int MaxRecipients = 50;
     public const int MaxAttachments = 5;
 
@@ -23,6 +24,7 @@ public sealed class SendReportEmailCommandValidator : AbstractValidator<SendRepo
 
         RuleFor(x => x.Subject).NotEmpty().MaximumLength(MaxSubjectLength);
         RuleFor(x => x.Body).NotEmpty().MaximumLength(MaxBodyLength);
+        RuleFor(x => x.HtmlBody).MaximumLength(MaxHtmlBodyLength);
 
         RuleFor(x => x.Attachments.Count).LessThanOrEqualTo(MaxAttachments);
         RuleForEach(x => x.Attachments).ChildRules(attachment =>

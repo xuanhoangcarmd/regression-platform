@@ -132,23 +132,46 @@
         <label for="report-email-message" class="block text-body-sm font-semibold text-on-surface">
           Message <span class="text-error">*</span>
         </label>
-        @if (edited()) {
-          <button type="button" class="text-label-xs font-label-xs text-primary hover:underline" [disabled]="sending()" (click)="resetToTemplate()">
-            Reset to template
+        <span class="flex items-center gap-3">
+          @if (edited()) {
+            <button type="button" class="text-label-xs font-label-xs text-primary hover:underline" [disabled]="sending()" (click)="resetToTemplate()">
+              Reset to template
+            </button>
+          }
+          <button
+            type="button"
+            class="inline-flex items-center gap-1 rounded-md border border-outline-variant px-2 py-0.5 text-label-xs font-label-xs text-on-surface hover:bg-surface-container"
+            [disabled]="sending()"
+            (click)="preview.set(!preview())"
+          >
+            <mat-icon class="text-[14px]">{{ preview() ? 'edit' : 'visibility' }}</mat-icon>
+            {{ preview() ? 'Edit' : 'Preview' }}
           </button>
-        }
+        </span>
       </div>
-      <textarea
-        id="report-email-message"
-        rows="16"
-        [value]="body()"
-        [disabled]="sending()"
-        (input)="onBodyInput($any($event.target).value)"
-        class="w-full resize-y rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-sm leading-relaxed text-on-surface outline-none focus:border-primary disabled:opacity-60"
-      ></textarea>
-      <p class="mt-1 text-label-xs font-label-xs text-secondary">
-        Sent as text (links become clickable). Every template includes the Compare and Report links.
-      </p>
+      @if (preview()) {
+        <iframe
+          title="Email preview"
+          sandbox=""
+          class="h-[420px] w-full rounded-lg border border-outline-variant bg-surface-container-low"
+          [srcdoc]="previewHtml()"
+        ></iframe>
+        <p class="mt-1 text-label-xs font-label-xs text-secondary">This is how the recipients will see the email.</p>
+      } @else {
+        <textarea
+          id="report-email-message"
+          rows="16"
+          [value]="body()"
+          [disabled]="sending()"
+          (input)="onBodyInput($any($event.target).value)"
+          class="w-full resize-y rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-sm leading-relaxed text-on-surface outline-none focus:border-primary disabled:opacity-60"
+        ></textarea>
+        <p class="mt-1 text-label-xs font-label-xs text-secondary">
+          Formatting: <span class="text-code-sm font-code-sm">## Heading</span>,
+          <span class="text-code-sm font-code-sm">**bold**</span>, <span class="text-code-sm font-code-sm">• bullet</span>;
+          links become clickable. Press Preview to see the result. Every template includes the Compare and Report links.
+        </p>
+      }
     </div>
 
     <!-- Attachment -->

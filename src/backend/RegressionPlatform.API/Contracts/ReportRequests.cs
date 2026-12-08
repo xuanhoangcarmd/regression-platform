@@ -15,7 +15,10 @@ public sealed class SendReportEmailRequest
     public string To { get; init; } = string.Empty;
     public string? Cc { get; init; }
     public string Subject { get; init; } = string.Empty;
-    /// <summary>Plain-text message (the server also builds the HTML variant from it).</summary>
+    /// <summary>Plain-text message (the text/plain part; also the HTML fallback when <see cref="HtmlBody"/> is empty).</summary>
     public string Body { get; init; } = string.Empty;
+
+    /// <summary>The message rendered by the UI as the HTML email (title band, headings, bold, links). Optional.</summary>
+    public string? HtmlBody { get; init; }
     public List<IFormFile>? Attachments { get; init; }
 }

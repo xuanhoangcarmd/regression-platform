@@ -12,8 +12,9 @@ import { IReportApiStat, IReportDetail } from '../models/report.model';
 import { displayReportId } from './report.service';
 
 /**
- * The fixed mail templates of the report Send Mail modal. Each renders a subject + plain-text message
- * from the report (builds, sprint, compare result, summary, links…); the sender can still edit the text.
+ * The fixed mail templates of the report Send Mail modal. Each renders a subject + message from the
+ * report (builds, sprint, compare result, summary, links…) using the light markup the HTML renderer
+ * understands (`## Heading`, `**bold**`, `• item`); the sender can still edit the text.
  */
 @Injectable({ providedIn: 'root' })
 export class ReportEmailTemplateService {
@@ -78,10 +79,10 @@ export class ReportEmailTemplateService {
       `Quick status of the regression compare ${displayReportId(report.id)} (${context.projectName}` +
       `${this.sprint(report) ? `, sprint ${this.sprint(report)}` : ''}): ` +
       `${report.runATitle} → ${report.runBTitle}.\n\n` +
-      `• Regression score: ${this.score(report)} (${this.scoreBand(report.regressionScore)}) · Risk level: ${report.riskLevel}\n` +
-      `• ${this.n(report.unchangedCount)} of ${this.n(report.totalRequest)} requests unchanged across ${this.n(report.totalApis)} APIs\n` +
-      `• Changed ${this.n(report.changedCount)} · Added ${this.n(report.addedCount)} · Removed ${this.n(report.removedCount)} · Failed ${this.n(report.failedCount)}\n` +
-      `• APIs with breaking changes: ${this.n(report.breakingApiCount)}\n\n` +
+      `• **Regression score:** ${this.score(report)} (${this.scoreBand(report.regressionScore)}) · **Risk level:** ${report.riskLevel}\n` +
+      `• **${this.n(report.unchangedCount)} of ${this.n(report.totalRequest)}** requests unchanged across ${this.n(report.totalApis)} APIs\n` +
+      `• **Changed** ${this.n(report.changedCount)} · **Added** ${this.n(report.addedCount)} · **Removed** ${this.n(report.removedCount)} · **Failed** ${this.n(report.failedCount)}\n` +
+      `• **APIs with breaking changes:** ${this.n(report.breakingApiCount)}\n\n` +
       this.linksBlock(context) +
       this.attachmentLine(context) +
       this.signature();
@@ -112,8 +113,8 @@ export class ReportEmailTemplateService {
       this.buildsBlock(context) +
       this.resultBlock(report) +
       this.summaryBlock(context) +
-      `Recommendation: ${this.recommendation(report.riskLevel)}\n` +
-      `${this.recommendationReason(report)}\n\n` +
+      `## Recommendation\n` +
+      `**${this.recommendation(report.riskLevel)}** — ${this.recommendationReason(report)}\n\n` +
       this.linksBlock(context) +
       this.attachmentLine(context) +
       `Please reply to this email with your approval or any concerns.\n\n` +
@@ -136,13 +137,13 @@ export class ReportEmailTemplateService {
     const report = context.report;
     const description = report.runBDescription?.trim() || report.runADescription?.trim() || '(none)';
     return (
-      `Report: ${displayReportId(report.id)} — ${report.name}\n` +
-      `Project: ${context.projectName} · Sprint: ${this.sprint(report) || '(not set)'}\n` +
-      `Generated: ${this.date(report.generatedDate)}\n\n` +
-      `Compared builds\n` +
-      `• Baseline (Run A): ${this.runLine(report.runATitle, report.runAEnvironment, report.runASprint)}\n` +
-      `• Candidate (Run B): ${this.runLine(report.runBTitle, report.runBEnvironment, report.runBSprint)}\n` +
-      `Description: ${description}\n\n`
+      `**Report:** ${displayReportId(report.id)} — ${report.name}\n` +
+      `**Project:** ${context.projectName} · **Sprint:** ${this.sprint(report) || '(not set)'}\n` +
+      `**Generated:** ${this.date(report.generatedDate)}\n\n` +
+      `## Compared builds\n` +
+      `• **Baseline (Run A):** ${this.runLine(report.runATitle, report.runAEnvironment, report.runASprint)}\n` +
+      `• **Candidate (Run B):** ${this.runLine(report.runBTitle, report.runBEnvironment, report.runBSprint)}\n` +
+      `• **Description:** ${description}\n\n`
     );
   }
 
@@ -150,13 +151,13 @@ export class ReportEmailTemplateService {
     const total = Math.max(report.totalRequest, 1);
     const pct = (count: number): string => `${Math.round((count / total) * 1000) / 10}%`;
     return (
-      `Compare result\n` +
-      `• Regression score: ${this.score(report)} (${this.scoreBand(report.regressionScore)}) · Risk level: ${report.riskLevel}\n` +
-      `• Total requests: ${this.n(report.totalRequest)} across ${this.n(report.totalApis)} APIs\n` +
-      `• Unchanged: ${this.n(report.unchangedCount)} (${pct(report.unchangedCount)})\n` +
-      `• Changed: ${this.n(report.changedCount)} (${pct(report.changedCount)}) · Added: ${this.n(report.addedCount)} · ` +
-      `Removed: ${this.n(report.removedCount)} · Failed: ${this.n(report.failedCount)}\n` +
-      `• APIs with breaking changes: ${this.n(report.breakingApiCount)}\n\n`
+      `## Compare result\n` +
+      `• **Regression score:** ${this.score(report)} (${this.scoreBand(report.regressionScore)}) · **Risk level:** ${report.riskLevel}\n` +
+      `• **Total requests:** ${this.n(report.totalRequest)} across ${this.n(report.totalApis)} APIs\n` +
+      `• **Unchanged:** ${this.n(report.unchangedCount)} (${pct(report.unchangedCount)})\n` +
+      `• **Changed:** ${this.n(report.changedCount)} (${pct(report.changedCount)}) · **Added:** ${this.n(report.addedCount)} · ` +
+      `**Removed:** ${this.n(report.removedCount)} · **Failed:** ${this.n(report.failedCount)}\n` +
+      `• **APIs with breaking changes:** ${this.n(report.breakingApiCount)}\n\n`
     );
   }
 
@@ -166,10 +167,9 @@ export class ReportEmailTemplateService {
     if (ai) {
       const findings = ai.findings.slice(0, 5).map((finding) => `• ${finding}`);
       return (
-        `Summary (AI)\n${ai.summary.trim()}\n` +
-        (findings.length ? `Key findings:\n${findings.join('\n')}\n` : '') +
-        (ai.recommendation ? `Recommendation: ${ai.recommendation.trim()}\n` : '') +
-        `\n`
+        `## Summary (AI)\n${ai.summary.trim()}\n\n` +
+        (findings.length ? `**Key findings:**\n${findings.join('\n')}\n\n` : '') +
+        (ai.recommendation ? `**Recommendation:** ${ai.recommendation.trim()}\n\n` : '')
       );
     }
     const changes = report.changedCount + report.addedCount + report.removedCount;
@@ -178,7 +178,7 @@ export class ReportEmailTemplateService {
         ? `${this.n(report.breakingApiCount)} API(s) have backward-incompatible changes (fields removed or types changed).`
         : 'No backward-incompatible change was detected.';
     return (
-      `Summary\n` +
+      `## Summary\n` +
       `${this.n(report.unchangedCount)} of ${this.n(report.totalRequest)} requests returned the same response in both builds; ` +
       `${this.n(changes)} differ (${this.n(report.changedCount)} changed, ${this.n(report.addedCount)} added, ` +
       `${this.n(report.removedCount)} removed) and ${this.n(report.failedCount)} failed. ${breaking}\n\n`
@@ -193,30 +193,30 @@ export class ReportEmailTemplateService {
       .slice(0, 5)
       .map(
         ({ api, percent }) =>
-          `• ${api.apiName} (${api.method} ${api.endpoint}): ${percent}% changed — ` +
+          `• **${api.apiName}** (${api.method} ${api.endpoint}): ${percent}% changed — ` +
           `${this.n(api.changedCount)} changed, ${this.n(api.addedCount)} added, ${this.n(api.removedCount)} removed, ${this.n(api.failedCount)} failed`,
       );
-    return `Most changed APIs\n${rows.length ? rows.join('\n') : '• None — every API is unchanged'}\n\n`;
+    return `## Most changed APIs\n${rows.length ? rows.join('\n') : '• None — every API is unchanged'}\n\n`;
   }
 
   private breakingBlock(report: IReportDetail): string {
     const rows = report.apis
       .filter((api) => api.breakingCount > 0)
       .sort((a, b) => b.breakingCount - a.breakingCount)
-      .map((api) => `• ${api.apiName} (${api.method} ${api.endpoint}) — ${this.n(api.breakingCount)} breaking change pattern(s)`);
-    return `APIs with breaking changes\n${rows.length ? rows.join('\n') : '• None'}\n\n`;
+      .map((api) => `• **${api.apiName}** (${api.method} ${api.endpoint}) — ${this.n(api.breakingCount)} breaking change pattern(s)`);
+    return `## APIs with breaking changes\n${rows.length ? rows.join('\n') : '• None'}\n\n`;
   }
 
   private linksBlock(context: IReportEmailContext): string {
     return (
-      `Links\n` +
-      `• Compare ${displayCompareId(context.report.compareJobId)}: ${context.compareUrl}\n` +
-      `• Report ${displayReportId(context.report.id)}: ${context.reportUrl}\n\n`
+      `## Links\n` +
+      `• **Compare ${displayCompareId(context.report.compareJobId)}:** ${context.compareUrl}\n` +
+      `• **Report ${displayReportId(context.report.id)}:** ${context.reportUrl}\n\n`
     );
   }
 
   private attachmentLine(context: IReportEmailContext): string {
-    return context.attachment ? `The exported report file is attached to this email.\n\n` : '';
+    return context.attachment ? `**Attachment:** the exported report file is attached to this email.\n\n` : '';
   }
 
   private signature(): string {

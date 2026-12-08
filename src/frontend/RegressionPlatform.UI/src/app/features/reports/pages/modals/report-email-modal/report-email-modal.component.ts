@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { catchError, forkJoin, of } from 'rxjs';
 
 import { IProblemDetails } from '@core/models';
@@ -27,6 +28,7 @@ import {
   ReportEmailTemplateId,
 } from '../../../models/report-email.model';
 import { IReportDetail } from '../../../models/report.model';
+import { ReportEmailHtmlService } from '../../../services/report-email-html.service';
 import { ReportEmailTemplateService } from '../../../services/report-email-template.service';
 import { ReportEmailService } from '../../../services/report-email.service';
 import { displayReportId } from '../../../services/report.service';
@@ -51,6 +53,8 @@ export class ReportEmailModalComponent implements OnInit {
 
   private readonly emailService = inject(ReportEmailService);
   private readonly templateService = inject(ReportEmailTemplateService);
+  private readonly htmlService = inject(ReportEmailHtmlService);
+  private readonly sanitizer = inject(DomSanitizer);
   private readonly destroyRef = inject(DestroyRef);
   /** Present only while "Attach the exported report file" is on. */
   private readonly exportOptions = viewChild(ReportExportOptionsComponent);
@@ -72,6 +76,16 @@ export class ReportEmailModalComponent implements OnInit {
   protected readonly edited = signal(false);
   protected readonly attach = signal(false);
   protected readonly compress = signal(true);
+  /** Show the message as the recipient will see it (rendered HTML) instead of the editor. */
+  protected readonly preview = signal(false);
+
+  /**
+   * The HTML email for the preview iframe — our own rendering of the escaped message, so bypassing the
+   * sanitizer only keeps the inline styles the email layout needs.
+   */
+  protected readonly previewHtml = computed<SafeHtml>(() =>
+    this.sanitizer.bypassSecurityTrustHtml(this.renderHtml(this.body())),
+  );
 
   protected readonly sending = signal(false);
   protected readonly sendingStep = signal<string | null>(null);
@@ -170,7 +184,13 @@ export class ReportEmailModalComponent implements OnInit {
     }
 
     this.sendingStep.set('Sending…');
-    const draft = { to: this.to(), cc: this.cc(), subject: this.subject().trim(), body: this.body() };
+    const draft = {
+      to: this.to(),
+      cc: this.cc(),
+      subject: this.subject().trim(),
+      body: this.htmlService.toPlainText(this.body()),
+      htmlBody: this.renderHtml(this.body()),
+    };
     this.emailService
       .send(this.report().id, draft, attachment)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -220,6 +240,13 @@ export class ReportEmailModalComponent implements OnInit {
       this.errorMessage.set('Generating the report file failed. Try another format or send without the attachment.');
       return null;
     }
+  }
+
+  private renderHtml(markup: string): string {
+    return this.htmlService.renderDocument(markup, {
+      projectName: this.projectName(),
+      reportId: displayReportId(this.report().id),
+    });
   }
 
   private sameList(a: string[], b: string[]): boolean {

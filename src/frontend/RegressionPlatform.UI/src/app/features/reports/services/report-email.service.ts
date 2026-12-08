@@ -127,13 +127,14 @@ export class ReportEmailService {
     return { blob, fileName: `${file.fileName.replace(/\.[^.]+$/, '')}.zip` };
   }
 
-  /** Sends the composed email (multipart: fields + the optional attachment). */
+  /** Sends the composed email (multipart: fields, both body variants + the optional attachment). */
   send(reportId: number, draft: IReportEmailDraft, attachment: IReportEmailAttachment | null): Observable<IReportEmailSendResult> {
     const form = new FormData();
     form.set('to', draft.to.join(', '));
     form.set('cc', draft.cc.join(', '));
     form.set('subject', draft.subject);
     form.set('body', draft.body);
+    form.set('htmlBody', draft.htmlBody);
     if (attachment) {
       form.append('attachments', attachment.blob, attachment.fileName);
     }
