@@ -126,15 +126,19 @@ export class ReportEmailTemplateService {
     return `Please find the regression compare report for ${context.projectName} below${where}.\n\n`;
   }
 
-  /** The key facts, one bold label per line: report, builds + sprint, description (when set), result, summary. */
+  /**
+   * The key facts, one bold label per line: report, the two runs (title, environment, language, run date,
+   * sprint), the APIs covered, description (when set), result, summary.
+   */
   private essentials(context: IReportEmailContext): string {
     const report = context.report;
     const description = report.runBDescription?.trim() || report.runADescription?.trim();
     const changes = report.changedCount + report.addedCount + report.removedCount;
     return (
       `**Report:** ${displayReportId(report.id)} — ${report.name}\n` +
-      `**Builds:** ${report.runATitle} → ${report.runBTitle} (${this.environments(report)})` +
-      `${this.sprint(report) ? ` · **Sprint:** ${this.sprint(report)}` : ''}\n` +
+      `**Run A (baseline):** ${this.runLine(report.runATitle, report.runAEnvironment, report.runALanguage, report.runADate, report.runASprint)}\n` +
+      `**Run B (current):** ${this.runLine(report.runBTitle, report.runBEnvironment, report.runBLanguage, report.runBDate, report.runBSprint)}\n` +
+      `**APIs:** ${this.apiList(report)}\n` +
       (description ? `**Description:** ${description}\n` : '') +
       `**Result:** ${this.score(report)} (${this.scoreBand(report.regressionScore)}) · risk **${report.riskLevel}** · ` +
       `${this.n(report.totalRequest)} requests: ${this.n(report.unchangedCount)} unchanged, ${this.n(changes)} differ ` +
@@ -190,11 +194,29 @@ export class ReportEmailTemplateService {
 
   // ---------------- formatting ----------------
 
-  /** "DEV" when both runs share the environment, else "DEV → STG". */
-  private environments(report: IReportDetail): string {
-    return report.runAEnvironment === report.runBEnvironment
-      ? report.runBEnvironment
-      : `${report.runAEnvironment} → ${report.runBEnvironment}`;
+  /** One run in a line: title · environment · language · run date · sprint (the unknown parts left out). */
+  private runLine(title: string, environment: string, language: string | null, date: string, sprint: string | null): string {
+    const parts = [
+      title,
+      environment,
+      language?.trim() ? `language ${language.trim().toUpperCase()}` : '',
+      `ran ${this.date(date)}`,
+      sprint?.trim() ? `sprint ${sprint.trim()}` : '',
+    ];
+    return parts.filter(Boolean).join(' · ');
+  }
+
+  /** The APIs the report covers: up to 6 names, then "+N more", with the API and request counts. */
+  private apiList(report: IReportDetail): string {
+    const names = report.apis.map((api) => api.apiName);
+    const shown = names.slice(0, 6).join(', ') + (names.length > 6 ? `, +${names.length - 6} more` : '');
+    const counts = `${this.n(report.apis.length || report.totalApis)} API(s), ${this.n(report.totalRequest)} requests`;
+    return names.length ? `${shown} (${counts})` : counts;
+  }
+
+  private date(iso: string): string {
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime()) ? iso : date.toLocaleDateString('en-GB');
   }
 
   /** The sprint shown for the report: the candidate run's, else the baseline's. */

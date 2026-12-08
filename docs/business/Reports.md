@@ -26,8 +26,9 @@ From a report's detail page, **Send Mail** emails the report to the team through
 
 - **Templates** — the sender picks one of the fixed templates: *Standard report*, *Executive brief*,
   *Detailed (per API)* or *Release sign-off*. A template fills the subject and a short message with
-  the essentials only — greeting, report, builds (run titles, environment, sprint), description when
-  set, the result in one line (score, risk level, counts, breaking APIs), a one-line summary (the
+  the essentials only — greeting, report, the two runs (title, environment, language, run date,
+  sprint), the APIs covered, description when set, the result in one line (score, risk level, counts,
+  breaking APIs), a one-line summary (the
   stored AI summary when one exists), the Compare and Report links, and the signature; the details
   belong in the attached files. Both the subject and the message stay editable; *Reset to template*
   restores them.

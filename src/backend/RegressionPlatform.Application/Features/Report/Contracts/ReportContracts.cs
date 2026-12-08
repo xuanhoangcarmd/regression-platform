@@ -75,7 +75,11 @@ public sealed record ReportSummary(
     string RunAEnvironment,
     string RunBEnvironment,
     string? RunADescription,
-    string? RunBDescription
+    string? RunBDescription,
+    string? RunALanguage,
+    string? RunBLanguage,
+    DateTime RunADate,
+    DateTime RunBDate
 );
 
 /// <summary>Per-API breakdown for a report (compare stats + a breaking-change count for the API).</summary>
@@ -211,5 +215,11 @@ public sealed record ReportDetailResponse(
     string RunAEnvironment,
     string RunBEnvironment,
     string? RunADescription,
-    string? RunBDescription
+    string? RunBDescription,
+    /// <summary>Effective API language of each run: its override, else the environment configuration's language header.</summary>
+    string? RunALanguage,
+    string? RunBLanguage,
+    /// <summary>When each run executed (its start time, else its creation date).</summary>
+    DateTime RunADate,
+    DateTime RunBDate
 );

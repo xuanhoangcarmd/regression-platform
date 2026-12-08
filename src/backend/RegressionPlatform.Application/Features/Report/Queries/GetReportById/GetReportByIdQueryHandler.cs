@@ -91,7 +91,11 @@ public sealed class GetReportByIdQueryHandler(
             report.RunAEnvironment,
             report.RunBEnvironment,
             report.RunADescription,
-            report.RunBDescription
+            report.RunBDescription,
+            report.RunALanguage,
+            report.RunBLanguage,
+            report.RunADate,
+            report.RunBDate
         );
         return Result<ReportDetailResponse>.Success(response);
     }

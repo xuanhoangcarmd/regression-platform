@@ -77,6 +77,12 @@ export interface IReportDetail {
   runBEnvironment: string;
   runADescription: string | null;
   runBDescription: string | null;
+  /** Effective API language of each run (its override, else the environment configuration's language header). */
+  runALanguage: string | null;
+  runBLanguage: string | null;
+  /** When each run executed (start time, else creation date), ISO string. */
+  runADate: string;
+  runBDate: string;
 }
 
 /** Payload to generate (or regenerate) a report from a Completed compare. */
