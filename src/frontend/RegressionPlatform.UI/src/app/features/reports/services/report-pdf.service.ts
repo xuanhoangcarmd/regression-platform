@@ -2,6 +2,8 @@ import { Injectable } from '@angular/core';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
+import { ICompareApiChangeGroup, ICompareChangeSummary } from '@features/compare/models/compare.model';
+
 import { IReportAiAnalysis } from '../models/report-ai.model';
 import { IReportDetail } from '../models/report.model';
 import { displayReportId } from './report.service';
@@ -15,6 +17,12 @@ export interface IReportPdfContext {
 export interface IReportPdfOptions {
   includeCharts?: boolean;
   includeDetailed?: boolean;
+  /**
+   * The compare's distinct change patterns (the Compare page's AI Insights tab); when given, rendered as
+   * a "Change Patterns" section — one table per API: change type, path, occurrences, requests, distinct
+   * transitions and sample old → new values.
+   */
+  changeSummary?: ICompareChangeSummary | null;
 }
 
 type RGB = [number, number, number];
@@ -267,6 +275,11 @@ export class ReportPdfService {
       y = this.afterTableY(doc);
     }
 
+    // ---- Change Patterns (own page(s), the Compare page's AI Insights tab) ----
+    if (options?.changeSummary) {
+      this.drawChangePatterns(doc, options.changeSummary, margin, contentWidth, pageWidth);
+    }
+
     // ---- AI Analysis (own page, from the stored analysis) ----
     if (ai) {
       this.drawAiSection(doc, ai, margin, contentWidth, pageWidth);
@@ -274,6 +287,146 @@ export class ReportPdfService {
 
     this.drawFooter(doc, report, context, pageWidth, margin);
     return doc;
+  }
+
+  /**
+   * Renders the compare's distinct change patterns like the AI Insights tab: a header per API (method,
+   * name, endpoint, pattern / request counts) followed by its pattern table. autoTable handles page breaks.
+   */
+  private drawChangePatterns(
+    doc: jsPDF,
+    summary: ICompareChangeSummary,
+    margin: number,
+    contentWidth: number,
+    pageWidth: number,
+  ): void {
+    doc.addPage();
+    let y = 48;
+
+    doc.setFont('helvetica', 'bold').setFontSize(16).setTextColor(...C.ink);
+    doc.text('Change Patterns', margin, y);
+    y += 15;
+    doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(...C.muted);
+    const totals = summary.totals;
+    doc.text(
+      `${summary.runA} -> ${summary.runB}   ·   ${this.n(totals.requests)} requests: ` +
+        `${this.n(totals.unchanged)} unchanged, ${this.n(totals.changed)} changed, ${this.n(totals.added)} added, ` +
+        `${this.n(totals.removed)} removed, ${this.n(totals.failed)} failed`,
+      margin,
+      y,
+    );
+    y += 12;
+    doc.setDrawColor(...C.line).setLineWidth(1).line(margin, y, pageWidth - margin, y);
+    y += 10;
+    doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...C.muted);
+    const legend = doc.splitTextToSize(
+      'Distinct field-level changes per API (index-normalized paths). x = occurrences, Req = requests with the change, ' +
+        'Distinct = distinct old -> new transitions. Long sample values are shortened.',
+      contentWidth,
+    );
+    doc.text(legend, margin, y);
+    y += legend.length * 10 + 10;
+
+    const apis = summary.apis.filter((api) => api.patterns.length > 0);
+    if (!apis.length) {
+      doc.setFont('helvetica', 'normal').setFontSize(10).setTextColor(...C.muted);
+      doc.text('No field-level changes.', margin, y);
+      return;
+    }
+
+    for (const api of apis) {
+      y = this.drawApiPatterns(doc, api, y, margin, contentWidth);
+    }
+  }
+
+  /** One API's header + pattern table; returns the Y after the table (new page first when the header would not fit). */
+  private drawApiPatterns(doc: jsPDF, api: ICompareApiChangeGroup, startY: number, margin: number, contentWidth: number): number {
+    const pageHeight = doc.internal.pageSize.getHeight();
+    let y = startY;
+    if (y > pageHeight - 110) {
+      doc.addPage();
+      y = 48;
+    }
+
+    // Header: METHOD Name / endpoint · counts (mirrors the AI Insights card title).
+    doc.setFillColor(238, 242, 255).rect(margin, y - 4, contentWidth, 30, 'F');
+    doc.setFont('helvetica', 'bold').setFontSize(10).setTextColor(...C.violet);
+    const method = api.method ?? '';
+    doc.text(method, margin + 6, y + 8);
+    const nameX = margin + 6 + (method ? doc.getTextWidth(method) + 6 : 0);
+    doc.setTextColor(...C.ink);
+    doc.text(this.clip(doc, api.apiName ?? `API #${api.apiId}`, contentWidth - (nameX - margin) - 6), nameX, y + 8);
+    doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...C.muted);
+    const counts = `${this.n(api.patternCount)} pattern(s) · ${this.n(api.requestCount)} req`;
+    doc.text(counts, margin + contentWidth - 6, y + 20, { align: 'right' });
+    doc.text(this.clip(doc, api.endpoint ?? '', contentWidth - doc.getTextWidth(counts) - 20), margin + 6, y + 20);
+    y += 30;
+
+    autoTable(doc, {
+      startY: y,
+      margin: { left: margin, right: margin },
+      theme: 'striped',
+      head: [['Change', 'Path', 'x', 'Req', 'Distinct', 'Samples (old -> new)']],
+      body: api.patterns.map((pattern) => [
+        pattern.changeType,
+        pattern.path,
+        this.n(pattern.occurrences),
+        this.n(pattern.requestCount),
+        this.n(pattern.distinctTransitions),
+        pattern.samples.map((sample) => `${this.sampleValue(sample.old)} -> ${this.sampleValue(sample.new)}`).join('\n'),
+      ]),
+      styles: { fontSize: 7.5, cellPadding: 3, textColor: C.ink, overflow: 'linebreak', valign: 'top' },
+      headStyles: { fillColor: [241, 245, 249], textColor: C.muted, fontStyle: 'bold' },
+      columnStyles: {
+        0: { cellWidth: 66 },
+        1: { cellWidth: 150 },
+        2: { cellWidth: 26, halign: 'right' },
+        3: { cellWidth: 28, halign: 'right' },
+        4: { cellWidth: 38, halign: 'right' },
+        5: { cellWidth: 'auto' },
+      },
+      didParseCell: (data) => {
+        if (data.section === 'body' && data.column.index === 0) {
+          data.cell.styles.textColor = this.changeColor(String(data.cell.raw));
+          data.cell.styles.fontStyle = 'bold';
+        }
+      },
+    });
+    return this.afterTableY(doc) + 14;
+  }
+
+  /** A sample value for the patterns table: null shown as such, long values shortened. */
+  private sampleValue(value: string | null, max = 140): string {
+    if (value === null) {
+      return 'null';
+    }
+    const text = value === '' ? '""' : value;
+    return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+  }
+
+  /** Shortens a single-line text so it fits in the given width (with an ellipsis). */
+  private clip(doc: jsPDF, text: string, width: number): string {
+    if (doc.getTextWidth(text) <= width) {
+      return text;
+    }
+    let clipped = text;
+    while (clipped.length > 1 && doc.getTextWidth(`${clipped}…`) > width) {
+      clipped = clipped.slice(0, -1);
+    }
+    return `${clipped}…`;
+  }
+
+  private changeColor(changeType: string): RGB {
+    switch (changeType) {
+      case 'FieldAdded':
+        return C.violet;
+      case 'FieldRemoved':
+        return C.red;
+      case 'TypeChanged':
+        return C.darkRed;
+      default:
+        return C.amber;
+    }
   }
 
   /** Renders the stored AI analysis on its own page: summary, risk, findings, recommendations. */

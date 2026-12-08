@@ -39,6 +39,8 @@ export class ReportExportOptionsComponent {
   protected readonly selectedFormat = signal<ReportExportFormat>('pdf');
   protected readonly includeCharts = signal(true);
   protected readonly includeDetailed = signal(true);
+  /** PDF only: the compare's change patterns (AI Insights tab) as one table per API. */
+  protected readonly includeChangePatterns = signal(true);
   protected readonly includeAiSummary = signal(true);
   /** Off by default; only meaningful for Excel (adds the per-field "Full API" sheet). */
   protected readonly includeFullApi = signal(false);
@@ -79,6 +81,8 @@ export class ReportExportOptionsComponent {
 
   /** Charts only apply to the PDF format. */
   protected readonly chartsDisabled = computed(() => this.selectedFormat() !== 'pdf');
+  /** The change-patterns section is PDF-only (Excel has its own "Changes" sheet under detailed data). */
+  protected readonly changePatternsDisabled = computed(() => this.selectedFormat() !== 'pdf');
   /** The "Full API" sheet is Excel-only. */
   protected readonly fullApiDisabled = computed(() => this.selectedFormat() !== 'excel');
   /** The "Field Report" sheet is Excel-only. */
@@ -116,6 +120,7 @@ export class ReportExportOptionsComponent {
       options: {
         includeCharts: this.includeCharts(),
         includeDetailed: this.includeDetailed(),
+        includeChangePatterns: this.includeChangePatterns() && !this.changePatternsDisabled(),
         includeAiSummary: this.includeAiSummary(),
         includeFullApi: this.includeFullApi() && !this.fullApiDisabled(),
         includeFieldReport: this.includeFieldReport() && !this.fieldReportDisabled(),

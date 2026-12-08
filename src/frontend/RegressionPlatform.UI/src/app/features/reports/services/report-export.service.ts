@@ -26,6 +26,8 @@ export type TestResultsOutput = 'excel' | 'file';
 export interface IReportExportOptions {
   includeCharts: boolean;
   includeDetailed: boolean;
+  /** PDF only: add the compare's distinct change patterns (the Compare page's AI Insights tab), one table per API. */
+  includeChangePatterns?: boolean;
   /** Include the persisted AI summary (never triggers a fresh AI run). */
   includeAiSummary: boolean;
   /** Excel only: add a "Full API" sheet listing every request's fields per row (change type + values). */
@@ -158,16 +160,17 @@ export class ReportExportService {
     }
   }
 
-  private buildPdf(
+  private async buildPdf(
     report: IReportDetail,
     context: IReportPdfContext,
     options: IReportExportOptions,
     ai: IReportAiAnalysis | null,
-  ): IReportExportFile {
+  ): Promise<IReportExportFile> {
+    const changeSummary = options.includeChangePatterns ? await this.fetchChangeSummary(report.compareJobId) : null;
     const blob = this.pdf.buildBlob(
       report,
       context,
-      { includeCharts: options.includeCharts, includeDetailed: options.includeDetailed },
+      { includeCharts: options.includeCharts, includeDetailed: options.includeDetailed, changeSummary },
       ai,
     );
     return { blob, fileName: `${displayReportId(report.id)}.pdf` };

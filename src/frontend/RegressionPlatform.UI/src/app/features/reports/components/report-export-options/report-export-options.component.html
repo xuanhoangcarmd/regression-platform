@@ -186,6 +186,19 @@
         />
         <span class="text-body-sm text-on-surface">Include charts and graphs <span class="text-secondary">(PDF only)</span></span>
       </label>
+      <label class="flex cursor-pointer items-center gap-2" [class.opacity-50]="changePatternsDisabled()">
+        <input
+          type="checkbox"
+          class="h-4 w-4 accent-primary-container"
+          [checked]="includeChangePatterns() && !changePatternsDisabled()"
+          [disabled]="changePatternsDisabled()"
+          (change)="includeChangePatterns.set(!includeChangePatterns())"
+        />
+        <span class="text-body-sm text-on-surface">
+          Include change patterns
+          <span class="text-secondary">(PDF only — the Compare page's AI Insights: change type, path, counts, old → new samples per API)</span>
+        </span>
+      </label>
       <label class="flex cursor-pointer items-center gap-2">
         <input
           type="checkbox"
