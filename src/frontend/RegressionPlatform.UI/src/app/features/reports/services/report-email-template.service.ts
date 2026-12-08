@@ -12,9 +12,10 @@ import { IReportApiStat, IReportDetail } from '../models/report.model';
 import { displayReportId } from './report.service';
 
 /**
- * The fixed mail templates of the report Send Mail modal. Each renders a subject + message from the
- * report (builds, sprint, compare result, summary, links…) using the light markup the HTML renderer
- * understands (`## Heading`, `**bold**`, `• item`); the sender can still edit the text.
+ * The fixed mail templates of the report Send Mail modal. Each renders a subject + a short message
+ * from the report — the essentials only (report, builds, sprint, result, links); the details live in
+ * the attached files. Uses the light markup the HTML renderer understands (`**bold**`, `## Heading`);
+ * the sender can still edit the text.
  */
 @Injectable({ providedIn: 'root' })
 export class ReportEmailTemplateService {
@@ -22,13 +23,13 @@ export class ReportEmailTemplateService {
     {
       id: 'standard',
       name: 'Standard report',
-      description: 'Builds, sprint, description, compare result, summary and the links — the everyday report mail.',
+      description: 'Report, builds, sprint, result in one line, summary and the links — the everyday report mail.',
       icon: 'description',
     },
     {
       id: 'brief',
       name: 'Executive brief',
-      description: 'A short status: score, risk level, breaking changes and the links.',
+      description: 'Two lines: score, risk level, breaking changes and the links.',
       icon: 'bolt',
     },
     {
@@ -40,7 +41,7 @@ export class ReportEmailTemplateService {
     {
       id: 'signoff',
       name: 'Release sign-off',
-      description: 'Result + a go / no-go recommendation, asking the team to confirm.',
+      description: 'Standard + a go / no-go recommendation, asking the team to confirm.',
       icon: 'verified',
     },
   ];
@@ -61,12 +62,9 @@ export class ReportEmailTemplateService {
   private standard(context: IReportEmailContext): IReportEmailContent {
     const body =
       `Hi team,\n\n` +
-      `Please find below the regression compare report for ${context.projectName}.\n\n` +
-      this.buildsBlock(context) +
-      this.resultBlock(context.report) +
-      this.summaryBlock(context) +
+      this.intro(context) +
+      this.essentials(context) +
       this.linksBlock(context) +
-      this.attachmentLine(context) +
       `Please review the changes — the breaking changes in particular — before the release.\n\n` +
       this.signature();
     return { subject: this.subject(context), body };
@@ -76,15 +74,12 @@ export class ReportEmailTemplateService {
     const report = context.report;
     const body =
       `Hi team,\n\n` +
-      `Quick status of the regression compare ${displayReportId(report.id)} (${context.projectName}` +
-      `${this.sprint(report) ? `, sprint ${this.sprint(report)}` : ''}): ` +
-      `${report.runATitle} → ${report.runBTitle}.\n\n` +
-      `• **Regression score:** ${this.score(report)} (${this.scoreBand(report.regressionScore)}) · **Risk level:** ${report.riskLevel}\n` +
-      `• **${this.n(report.unchangedCount)} of ${this.n(report.totalRequest)}** requests unchanged across ${this.n(report.totalApis)} APIs\n` +
-      `• **Changed** ${this.n(report.changedCount)} · **Added** ${this.n(report.addedCount)} · **Removed** ${this.n(report.removedCount)} · **Failed** ${this.n(report.failedCount)}\n` +
-      `• **APIs with breaking changes:** ${this.n(report.breakingApiCount)}\n\n` +
+      `**${displayReportId(report.id)}** (${context.projectName}${this.sprint(report) ? `, ${this.sprint(report)}` : ''}): ` +
+      `${report.runATitle} → ${report.runBTitle} — ` +
+      `**${this.score(report)}** (${this.scoreBand(report.regressionScore)}), risk **${report.riskLevel}**, ` +
+      `${this.n(report.changedCount + report.addedCount + report.removedCount)} of ${this.n(report.totalRequest)} requests differ, ` +
+      `${this.n(report.failedCount)} failed, **${this.n(report.breakingApiCount)}** API(s) with breaking changes.\n\n` +
       this.linksBlock(context) +
-      this.attachmentLine(context) +
       this.signature();
     return { subject: this.subject(context, 'Status'), body };
   }
@@ -92,14 +87,11 @@ export class ReportEmailTemplateService {
   private detailed(context: IReportEmailContext): IReportEmailContent {
     const body =
       `Hi team,\n\n` +
-      `Please find below the detailed regression compare report for ${context.projectName}.\n\n` +
-      this.buildsBlock(context) +
-      this.resultBlock(context.report) +
-      this.summaryBlock(context) +
+      this.intro(context) +
+      this.essentials(context) +
       this.topApisBlock(context.report) +
       this.breakingBlock(context.report) +
       this.linksBlock(context) +
-      this.attachmentLine(context) +
       `Please review the changes — the breaking changes in particular — before the release.\n\n` +
       this.signature();
     return { subject: this.subject(context, 'Detailed'), body };
@@ -109,14 +101,10 @@ export class ReportEmailTemplateService {
     const report = context.report;
     const body =
       `Hi team,\n\n` +
-      `The regression compare for ${context.projectName} is complete — please review the result below and confirm the release.\n\n` +
-      this.buildsBlock(context) +
-      this.resultBlock(report) +
-      this.summaryBlock(context) +
-      `## Recommendation\n` +
-      `**${this.recommendation(report.riskLevel)}** — ${this.recommendationReason(report)}\n\n` +
+      `The regression compare for ${context.projectName} is complete — please review the result and confirm the release.\n\n` +
+      this.essentials(context) +
+      `**Recommendation:** ${this.recommendation(report.riskLevel)} — ${this.recommendationReason(report)}\n\n` +
       this.linksBlock(context) +
-      this.attachmentLine(context) +
       `Please reply to this email with your approval or any concerns.\n\n` +
       this.signature();
     return { subject: this.subject(context, 'Sign-off'), body };
@@ -133,56 +121,38 @@ export class ReportEmailTemplateService {
     );
   }
 
-  private buildsBlock(context: IReportEmailContext): string {
+  private intro(context: IReportEmailContext): string {
+    const where = context.attachmentCount > 0 ? ' — the details are in the attached file(s)' : '';
+    return `Please find the regression compare report for ${context.projectName} below${where}.\n\n`;
+  }
+
+  /** The key facts, one bold label per line: report, builds + sprint, description (when set), result, summary. */
+  private essentials(context: IReportEmailContext): string {
     const report = context.report;
-    const description = report.runBDescription?.trim() || report.runADescription?.trim() || '(none)';
+    const description = report.runBDescription?.trim() || report.runADescription?.trim();
+    const changes = report.changedCount + report.addedCount + report.removedCount;
     return (
       `**Report:** ${displayReportId(report.id)} — ${report.name}\n` +
-      `**Project:** ${context.projectName} · **Sprint:** ${this.sprint(report) || '(not set)'}\n` +
-      `**Generated:** ${this.date(report.generatedDate)}\n\n` +
-      `## Compared builds\n` +
-      `• **Baseline (Run A):** ${this.runLine(report.runATitle, report.runAEnvironment, report.runASprint)}\n` +
-      `• **Candidate (Run B):** ${this.runLine(report.runBTitle, report.runBEnvironment, report.runBSprint)}\n` +
-      `• **Description:** ${description}\n\n`
+      `**Builds:** ${report.runATitle} → ${report.runBTitle} (${this.environments(report)})` +
+      `${this.sprint(report) ? ` · **Sprint:** ${this.sprint(report)}` : ''}\n` +
+      (description ? `**Description:** ${description}\n` : '') +
+      `**Result:** ${this.score(report)} (${this.scoreBand(report.regressionScore)}) · risk **${report.riskLevel}** · ` +
+      `${this.n(report.totalRequest)} requests: ${this.n(report.unchangedCount)} unchanged, ${this.n(changes)} differ ` +
+      `(${this.n(report.changedCount)} changed, ${this.n(report.addedCount)} added, ${this.n(report.removedCount)} removed), ` +
+      `${this.n(report.failedCount)} failed · **${this.n(report.breakingApiCount)}** API(s) with breaking changes\n` +
+      `**Summary:** ${this.summary(context)}\n\n`
     );
   }
 
-  private resultBlock(report: IReportDetail): string {
-    const total = Math.max(report.totalRequest, 1);
-    const pct = (count: number): string => `${Math.round((count / total) * 1000) / 10}%`;
-    return (
-      `## Compare result\n` +
-      `• **Regression score:** ${this.score(report)} (${this.scoreBand(report.regressionScore)}) · **Risk level:** ${report.riskLevel}\n` +
-      `• **Total requests:** ${this.n(report.totalRequest)} across ${this.n(report.totalApis)} APIs\n` +
-      `• **Unchanged:** ${this.n(report.unchangedCount)} (${pct(report.unchangedCount)})\n` +
-      `• **Changed:** ${this.n(report.changedCount)} (${pct(report.changedCount)}) · **Added:** ${this.n(report.addedCount)} · ` +
-      `**Removed:** ${this.n(report.removedCount)} · **Failed:** ${this.n(report.failedCount)}\n` +
-      `• **APIs with breaking changes:** ${this.n(report.breakingApiCount)}\n\n`
-    );
-  }
-
-  /** The stored AI summary when there is one (with its key findings), else a factual summary from the counts. */
-  private summaryBlock(context: IReportEmailContext): string {
+  /** One short summary: the stored AI summary's first sentences when there is one, else a factual line. */
+  private summary(context: IReportEmailContext): string {
     const { report, ai } = context;
-    if (ai) {
-      const findings = ai.findings.slice(0, 5).map((finding) => `• ${finding}`);
-      return (
-        `## Summary (AI)\n${ai.summary.trim()}\n\n` +
-        (findings.length ? `**Key findings:**\n${findings.join('\n')}\n\n` : '') +
-        (ai.recommendation ? `**Recommendation:** ${ai.recommendation.trim()}\n\n` : '')
-      );
+    if (ai?.summary.trim()) {
+      return this.firstSentences(ai.summary.trim(), 240);
     }
-    const changes = report.changedCount + report.addedCount + report.removedCount;
-    const breaking =
-      report.breakingApiCount > 0
-        ? `${this.n(report.breakingApiCount)} API(s) have backward-incompatible changes (fields removed or types changed).`
-        : 'No backward-incompatible change was detected.';
-    return (
-      `## Summary\n` +
-      `${this.n(report.unchangedCount)} of ${this.n(report.totalRequest)} requests returned the same response in both builds; ` +
-      `${this.n(changes)} differ (${this.n(report.changedCount)} changed, ${this.n(report.addedCount)} added, ` +
-      `${this.n(report.removedCount)} removed) and ${this.n(report.failedCount)} failed. ${breaking}\n\n`
-    );
+    return report.breakingApiCount > 0
+      ? `${this.n(report.breakingApiCount)} API(s) have backward-incompatible changes (fields removed or types changed) — see the attached report.`
+      : 'No backward-incompatible change was detected.';
   }
 
   private topApisBlock(report: IReportDetail): string {
@@ -209,19 +179,9 @@ export class ReportEmailTemplateService {
 
   private linksBlock(context: IReportEmailContext): string {
     return (
-      `## Links\n` +
-      `• **Compare ${displayCompareId(context.report.compareJobId)}:** ${context.compareUrl}\n` +
-      `• **Report ${displayReportId(context.report.id)}:** ${context.reportUrl}\n\n`
+      `**Compare ${displayCompareId(context.report.compareJobId)}:** ${context.compareUrl}\n` +
+      `**Report ${displayReportId(context.report.id)}:** ${context.reportUrl}\n\n`
     );
-  }
-
-  private attachmentLine(context: IReportEmailContext): string {
-    if (context.attachmentCount <= 0) {
-      return '';
-    }
-    return context.attachmentCount === 1
-      ? `**Attachment:** the exported report file is attached to this email.\n\n`
-      : `**Attachments:** ${context.attachmentCount} exported report files are attached to this email.\n\n`;
   }
 
   private signature(): string {
@@ -230,14 +190,26 @@ export class ReportEmailTemplateService {
 
   // ---------------- formatting ----------------
 
-  private runLine(title: string, environment: string, sprint: string | null): string {
-    const tags = [environment, sprint ? `sprint ${sprint}` : ''].filter(Boolean).join(', ');
-    return tags ? `${title} [${tags}]` : title;
+  /** "DEV" when both runs share the environment, else "DEV → STG". */
+  private environments(report: IReportDetail): string {
+    return report.runAEnvironment === report.runBEnvironment
+      ? report.runBEnvironment
+      : `${report.runAEnvironment} → ${report.runBEnvironment}`;
   }
 
   /** The sprint shown for the report: the candidate run's, else the baseline's. */
   private sprint(report: IReportDetail): string {
     return report.runBSprint?.trim() || report.runASprint?.trim() || '';
+  }
+
+  /** The leading sentences of a text up to about `max` characters (whole sentences when possible). */
+  private firstSentences(text: string, max: number): string {
+    if (text.length <= max) {
+      return text;
+    }
+    const cut = text.slice(0, max);
+    const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.\n'));
+    return end > max / 2 ? cut.slice(0, end + 1) : `${cut.trimEnd()}…`;
   }
 
   private changePercent(api: IReportApiStat): number {
@@ -271,21 +243,16 @@ export class ReportEmailTemplateService {
 
   private recommendationReason(report: IReportDetail): string {
     if (report.breakingApiCount === 0 && report.failedCount === 0) {
-      return 'No breaking change and no failed request were found.';
+      return 'no breaking change and no failed request were found.';
     }
     const parts = [
       report.breakingApiCount > 0 ? `${this.n(report.breakingApiCount)} API(s) with breaking changes` : '',
       report.failedCount > 0 ? `${this.n(report.failedCount)} failed request(s)` : '',
     ].filter(Boolean);
-    return `Based on ${parts.join(' and ')} — please review them before approving.`;
+    return `${parts.join(' and ')} — please review them before approving.`;
   }
 
   private n(value: number): string {
     return value.toLocaleString('en-US');
-  }
-
-  private date(iso: string): string {
-    const date = new Date(iso);
-    return Number.isNaN(date.getTime()) ? iso : date.toLocaleString('en-GB');
   }
 }

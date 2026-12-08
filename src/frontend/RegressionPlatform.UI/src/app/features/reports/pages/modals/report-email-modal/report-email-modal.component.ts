@@ -83,19 +83,16 @@ export class ReportEmailModalComponent implements OnInit {
   protected readonly body = signal('');
   /** True once the sender edited the subject or message — templates then stop overwriting them. */
   protected readonly edited = signal(false);
-  /** Up to the server's per-email attachment count. Opens with the PDF + a Test Results ZIP. */
+  /** Up to the server's per-email attachment count. Empty until "Add file" (first = PDF, next = Test Results ZIP). */
   protected readonly maxAttachments = 5;
-  protected readonly attachments = signal<IAttachmentDraft[]>([
-    { id: 1, initialFormat: 'pdf', compress: false },
-    { id: 2, initialFormat: 'testresults', compress: false },
-  ]);
-  private nextAttachmentId = 3;
+  protected readonly attachments = signal<IAttachmentDraft[]>([]);
+  private nextAttachmentId = 1;
   /** Show the message as the recipient will see it (rendered HTML) instead of the editor. */
   protected readonly preview = signal(false);
 
   /**
    * The HTML email for the preview iframe — our own rendering of the escaped message, so bypassing the
-   * sanitizer only keeps the inline styles the email layout needs.
+   * sanitizer only keeps the few inline styles (font, link colour).
    */
   protected readonly previewHtml = computed<SafeHtml>(() =>
     this.sanitizer.bypassSecurityTrustHtml(this.renderHtml(this.body())),
@@ -272,10 +269,7 @@ export class ReportEmailModalComponent implements OnInit {
   }
 
   private renderHtml(markup: string): string {
-    return this.htmlService.renderDocument(markup, {
-      projectName: this.projectName(),
-      reportId: displayReportId(this.report().id),
-    });
+    return this.htmlService.renderDocument(markup);
   }
 
   private sameList(a: string[], b: string[]): boolean {
