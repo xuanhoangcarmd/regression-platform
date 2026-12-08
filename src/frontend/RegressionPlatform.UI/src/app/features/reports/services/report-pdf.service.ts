@@ -43,6 +43,12 @@ const C = {
   darkRed: [153, 27, 27] as RGB,
 };
 
+/** A piece of one line of the Samples column (text drawn in one colour). */
+interface SampleSegment {
+  text: string;
+  color: RGB;
+}
+
 interface StatCard {
   label: string;
   value: string;
@@ -362,20 +368,31 @@ export class ReportPdfService {
     doc.text(this.clip(doc, api.endpoint ?? '', contentWidth - doc.getTextWidth(counts) - 20), margin + 6, y + 20);
     y += 30;
 
+    // Samples column: old value in red, new value in green. autoTable draws single-colour cells, so the
+    // lines are wrapped here (same font) and drawn by hand in didDrawCell; the cell text only sizes the row.
+    const fontSize = 7.5;
+    const padding = 3;
+    const fixedWidth = 66 + 150 + 26 + 28 + 38;
+    const samplesWidth = contentWidth - fixedWidth;
+    doc.setFont('helvetica', 'normal').setFontSize(fontSize);
+    const sampleLines = api.patterns.map((pattern) =>
+      this.wrapRuns(doc, this.sampleRuns(pattern), samplesWidth - padding * 2 - 1),
+    );
+
     autoTable(doc, {
       startY: y,
       margin: { left: margin, right: margin },
       theme: 'striped',
       head: [['Change', 'Path', 'x', 'Req', 'Distinct', 'Samples (old -> new)']],
-      body: api.patterns.map((pattern) => [
+      body: api.patterns.map((pattern, index) => [
         pattern.changeType,
         pattern.path,
         this.n(pattern.occurrences),
         this.n(pattern.requestCount),
         this.n(pattern.distinctTransitions),
-        pattern.samples.map((sample) => `${this.sampleValue(sample.old)} -> ${this.sampleValue(sample.new)}`).join('\n'),
+        sampleLines[index].map((line) => line.map((segment) => segment.text).join('')).join('\n'),
       ]),
-      styles: { fontSize: 7.5, cellPadding: 3, textColor: C.ink, overflow: 'linebreak', valign: 'top' },
+      styles: { fontSize, cellPadding: padding, textColor: C.ink, overflow: 'linebreak', valign: 'top' },
       headStyles: { fillColor: [241, 245, 249], textColor: C.muted, fontStyle: 'bold' },
       columnStyles: {
         0: { cellWidth: 66 },
@@ -383,7 +400,7 @@ export class ReportPdfService {
         2: { cellWidth: 26, halign: 'right' },
         3: { cellWidth: 28, halign: 'right' },
         4: { cellWidth: 38, halign: 'right' },
-        5: { cellWidth: 'auto' },
+        5: { cellWidth: samplesWidth },
       },
       didParseCell: (data) => {
         if (data.section === 'body' && data.column.index === 0) {
@@ -391,8 +408,102 @@ export class ReportPdfService {
           data.cell.styles.fontStyle = 'bold';
         }
       },
+      willDrawCell: (data) => {
+        if (data.section === 'body' && data.column.index === 5) {
+          data.cell.text = []; // drawn below, segment by segment
+        }
+      },
+      didDrawCell: (data) => {
+        if (data.section !== 'body' || data.column.index !== 5) {
+          return;
+        }
+        const lines = sampleLines[data.row.index] ?? [];
+        const lineHeight = fontSize * doc.getLineHeightFactor();
+        // Same baseline maths as autoTable's own text drawing (top-aligned).
+        let lineY = data.cell.y + padding + fontSize * (2 - 1.15);
+        doc.setFont('helvetica', 'normal').setFontSize(fontSize);
+        for (const line of lines) {
+          let x = data.cell.x + padding;
+          for (const segment of line) {
+            doc.setTextColor(...segment.color);
+            doc.text(segment.text, x, lineY);
+            x += doc.getTextWidth(segment.text);
+          }
+          lineY += lineHeight;
+        }
+        doc.setTextColor(...C.ink);
+      },
     });
     return this.afterTableY(doc) + 14;
+  }
+
+  /** The coloured text runs of a pattern's samples: old (red) -> new (green), one sample per line. */
+  private sampleRuns(pattern: ICompareApiChangeGroup['patterns'][number]): SampleSegment[] {
+    const runs: SampleSegment[] = [];
+    pattern.samples.forEach((sample, index) => {
+      if (index > 0) {
+        runs.push({ text: '\n', color: C.muted });
+      }
+      runs.push({ text: this.sampleValue(sample.old), color: sample.old === null ? C.muted : C.red });
+      runs.push({ text: ' -> ', color: C.muted });
+      runs.push({ text: this.sampleValue(sample.new), color: sample.new === null ? C.muted : C.green });
+    });
+    return runs;
+  }
+
+  /**
+   * Word-wraps coloured runs into lines no wider than `width` (current font), breaking over-long tokens
+   * (JSON without spaces) by character; a '\n' run forces a new line.
+   */
+  private wrapRuns(doc: jsPDF, runs: SampleSegment[], width: number): SampleSegment[][] {
+    const lines: SampleSegment[][] = [[]];
+    let lineWidth = 0;
+    const push = (text: string, color: RGB): void => {
+      const line = lines[lines.length - 1];
+      const last = line[line.length - 1];
+      if (last && last.color === color) {
+        last.text += text;
+      } else {
+        line.push({ text, color });
+      }
+      lineWidth += doc.getTextWidth(text);
+    };
+    const newLine = (): void => {
+      lines.push([]);
+      lineWidth = 0;
+    };
+
+    for (const run of runs) {
+      if (run.text === '\n') {
+        newLine();
+        continue;
+      }
+      for (const token of run.text.split(/(\s+)/).filter(Boolean)) {
+        const tokenWidth = doc.getTextWidth(token);
+        if (lineWidth + tokenWidth <= width) {
+          push(token, run.color);
+          continue;
+        }
+        if (/^\s+$/.test(token)) {
+          newLine();
+          continue;
+        }
+        if (tokenWidth <= width) {
+          newLine();
+          push(token, run.color);
+          continue;
+        }
+        // Over-long token: fill the current line character by character, then continue on new lines.
+        for (const char of token) {
+          const charWidth = doc.getTextWidth(char);
+          if (lineWidth + charWidth > width && lineWidth > 0) {
+            newLine();
+          }
+          push(char, run.color);
+        }
+      }
+    }
+    return lines.filter((line, index) => line.length > 0 || index === lines.length - 1);
   }
 
   /** A sample value for the patterns table: null shown as such, long values shortened. */
