@@ -65,7 +65,26 @@ export class ReportEmailService {
     return ReportEmailService.emailPattern.test(value) ? null : `"${value}" is not a valid email address.`;
   }
 
-  /** The To / Cc lists last used for this project in this browser (empty when none). */
+  /** The server defaults first, then the browser's additions that are not already among them (case-insensitive). */
+  withDefaults(defaults: string[], additions: string[]): string[] {
+    const seen = new Set(defaults.map((address) => address.toLowerCase()));
+    const merged = [...defaults];
+    for (const address of additions) {
+      if (!seen.has(address.toLowerCase())) {
+        seen.add(address.toLowerCase());
+        merged.push(address);
+      }
+    }
+    return merged;
+  }
+
+  /** The addresses of a list that are not server defaults — what gets remembered in this browser. */
+  withoutDefaults(defaults: string[], list: string[]): string[] {
+    const skip = new Set(defaults.map((address) => address.toLowerCase()));
+    return list.filter((address) => !skip.has(address.toLowerCase()));
+  }
+
+  /** The To / Cc additions last used for this project in this browser (empty when none). */
   loadRecipients(): IReportEmailRecipients {
     try {
       const raw = localStorage.getItem(this.recipientsKey());

@@ -78,6 +78,14 @@ export class ReportEmailModalComponent implements OnInit {
   protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly configured = computed(() => this.settings()?.configured ?? false);
+  protected readonly defaultTo = computed(() => this.settings()?.defaultTo ?? []);
+  protected readonly defaultCc = computed(() => this.settings()?.defaultCc ?? []);
+  /** True when the server has default lists and the current lists differ from them (offers a reset). */
+  protected readonly recipientsChanged = computed(
+    () =>
+      (this.defaultTo().length > 0 || this.defaultCc().length > 0) &&
+      (!this.sameList(this.to(), this.defaultTo()) || !this.sameList(this.cc(), this.defaultCc())),
+  );
   protected readonly attachmentLimitMb = computed(() => this.settings()?.maxAttachmentMb ?? 25);
   protected readonly canSend = computed(
     () =>
@@ -104,8 +112,19 @@ export class ReportEmailModalComponent implements OnInit {
         this.settings.set(settings);
         this.settingsFailed.set(settings === null);
         this.ai.set(ai);
+        if (settings) {
+          // Server defaults first, then what this browser added last time.
+          this.to.set(this.emailService.withDefaults(settings.defaultTo, this.to()));
+          this.cc.set(this.emailService.withDefaults(settings.defaultCc, this.cc()));
+        }
         this.applyTemplate();
       });
+  }
+
+  /** Back to the server's default To / Cc lists. */
+  protected resetRecipients(): void {
+    this.to.set([...this.defaultTo()]);
+    this.cc.set([...this.defaultCc()]);
   }
 
   protected selectTemplate(id: ReportEmailTemplateId): void {
@@ -157,7 +176,11 @@ export class ReportEmailModalComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result) => {
-          this.emailService.saveRecipients({ to: draft.to, cc: draft.cc });
+          // Remember only the additions — the defaults come from the server every time.
+          this.emailService.saveRecipients({
+            to: this.emailService.withoutDefaults(this.defaultTo(), draft.to),
+            cc: this.emailService.withoutDefaults(this.defaultCc(), draft.cc),
+          });
           this.finishSending();
           this.sent.emit(result);
           this.closed.emit();
@@ -197,6 +220,10 @@ export class ReportEmailModalComponent implements OnInit {
       this.errorMessage.set('Generating the report file failed. Try another format or send without the attachment.');
       return null;
     }
+  }
+
+  private sameList(a: string[], b: string[]): boolean {
+    return a.length === b.length && a.every((value, index) => value.toLowerCase() === b[index].toLowerCase());
   }
 
   private finishSending(): void {

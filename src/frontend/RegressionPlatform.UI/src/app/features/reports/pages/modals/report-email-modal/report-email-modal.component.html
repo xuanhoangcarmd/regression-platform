@@ -27,6 +27,9 @@
       <p class="text-label-xs font-label-xs text-secondary">
         Sent from <span class="font-medium text-on-surface">{{ settings()?.fromAddress }}</span> · attachments up to
         {{ attachmentLimitMb() }} MB
+        @if (defaultTo().length || defaultCc().length) {
+          · To / Cc pre-filled with the default lists
+        }
       </p>
     }
 
@@ -72,12 +75,19 @@
       </p>
     </div>
 
-    <!-- Recipients -->
+    <!-- Recipients (pre-filled with the server's Email:DefaultTo / DefaultCc, plus this browser's additions) -->
     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
       <div>
-        <label for="report-email-to" class="mb-1.5 block text-body-sm font-semibold text-on-surface">
-          To <span class="text-error">*</span>
-        </label>
+        <div class="mb-1.5 flex items-center justify-between">
+          <label for="report-email-to" class="block text-body-sm font-semibold text-on-surface">
+            To <span class="text-error">*</span>
+          </label>
+          @if (recipientsChanged()) {
+            <button type="button" class="text-label-xs font-label-xs text-primary hover:underline" [disabled]="sending()" (click)="resetRecipients()">
+              Reset to default lists
+            </button>
+          }
+        </div>
         <app-chip-input
           inputId="report-email-to"
           type="email"

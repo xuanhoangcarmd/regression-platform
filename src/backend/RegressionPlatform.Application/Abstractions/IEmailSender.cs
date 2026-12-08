@@ -15,8 +15,17 @@ public sealed record EmailMessage(
     IReadOnlyList<EmailAttachment> Attachments
 );
 
-/// <summary>What the UI needs to know before composing: is delivery configured, from whom, and the attachment cap.</summary>
-public sealed record EmailSenderInfo(bool Configured, string? FromAddress, int MaxAttachmentBytes);
+/// <summary>
+/// What the UI needs to know before composing: is delivery configured, from whom, the attachment cap, and
+/// the default To / Cc lists (from config) to pre-fill.
+/// </summary>
+public sealed record EmailSenderInfo(
+    bool Configured,
+    string? FromAddress,
+    int MaxAttachmentBytes,
+    IReadOnlyList<string> DefaultTo,
+    IReadOnlyList<string> DefaultCc
+);
 
 /// <summary>Sends emails (SMTP in Infrastructure). Handlers never talk to a mail server directly.</summary>
 public interface IEmailSender

@@ -14,7 +14,13 @@ public sealed class SmtpEmailSender(EmailOptions options, ILogger<SmtpEmailSende
     private const string FallbackContentType = "application/octet-stream";
 
     public EmailSenderInfo Info =>
-        new(options.IsConfigured, options.IsConfigured ? options.FromAddress : null, options.MaxAttachmentMb * 1024 * 1024);
+        new(
+            options.IsConfigured,
+            options.IsConfigured ? options.FromAddress : null,
+            options.MaxAttachmentMb * 1024 * 1024,
+            options.DefaultTo,
+            options.DefaultCc
+        );
 
     public async Task<Result> SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {

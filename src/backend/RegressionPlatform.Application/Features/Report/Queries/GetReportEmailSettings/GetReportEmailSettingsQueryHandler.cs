@@ -11,7 +11,13 @@ public sealed class GetReportEmailSettingsQueryHandler(IEmailSender emailSender)
     public Task<Result<ReportEmailSettingsResponse>> Handle(GetReportEmailSettingsQuery request, CancellationToken cancellationToken)
     {
         var info = emailSender.Info;
-        var response = new ReportEmailSettingsResponse(info.Configured, info.FromAddress, info.MaxAttachmentBytes / 1024 / 1024);
+        var response = new ReportEmailSettingsResponse(
+            info.Configured,
+            info.FromAddress,
+            info.MaxAttachmentBytes / 1024 / 1024,
+            info.DefaultTo,
+            info.DefaultCc
+        );
         return Task.FromResult(Result<ReportEmailSettingsResponse>.Success(response));
     }
 }

@@ -1,11 +1,16 @@
 import { IReportAiAnalysis } from './report-ai.model';
 import { IReportDetail } from './report.model';
 
-/** Whether the server can send report emails, from which address, and the attachment cap (mirrors the API). */
+/**
+ * Whether the server can send report emails, from which address, the attachment cap, and the default
+ * To / Cc lists (server config) pre-filled in the modal (mirrors the API).
+ */
 export interface IReportEmailSettings {
   configured: boolean;
   fromAddress: string | null;
   maxAttachmentMb: number;
+  defaultTo: string[];
+  defaultCc: string[];
 }
 
 /** Outcome of a sent report email (mirrors the API). */
@@ -57,7 +62,7 @@ export interface IReportEmailAttachment {
   fileName: string;
 }
 
-/** The To / Cc lists remembered per project in this browser. */
+/** The To / Cc lists remembered per project in this browser (only the additions to the server defaults). */
 export interface IReportEmailRecipients {
   to: string[];
   cc: string[];

@@ -30,6 +30,21 @@ namespace RegressionPlatform.Infrastructure;
 /// </summary>
 public static class DependencyInjection
 {
+    /// <summary>An address list from config: either a JSON array or one string with comma / semicolon separators.</summary>
+    private static IReadOnlyList<string> ReadAddresses(IConfigurationSection section)
+    {
+        var values = section.GetChildren().Select(child => child.Value).ToList();
+        if (values.Count == 0 && section.Value is not null)
+        {
+            values = [.. section.Value.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries)];
+        }
+        return values
+            .Select(value => value?.Trim() ?? string.Empty)
+            .Where(value => value.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<IDbConnectionFactory, SqlConnectionFactory>();
@@ -98,6 +113,8 @@ public static class DependencyInjection
             FromName = emailSection["FromName"] ?? "Regression Platform",
             MaxAttachmentMb = int.TryParse(emailSection["MaxAttachmentMb"], out var maxAttachmentMb) ? maxAttachmentMb : 25,
             TimeoutSeconds = int.TryParse(emailSection["TimeoutSeconds"], out var smtpTimeout) ? smtpTimeout : 60,
+            DefaultTo = ReadAddresses(emailSection.GetSection("DefaultTo")),
+            DefaultCc = ReadAddresses(emailSection.GetSection("DefaultCc")),
         };
         services.AddSingleton(emailOptions);
         services.AddScoped<IEmailSender, SmtpEmailSender>();

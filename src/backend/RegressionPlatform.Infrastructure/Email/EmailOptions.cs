@@ -32,5 +32,11 @@ public sealed class EmailOptions
 
     public int TimeoutSeconds { get; set; } = 60;
 
+    /// <summary>Addresses pre-filled in the To list of every report email (the sender can still add / remove).</summary>
+    public IReadOnlyList<string> DefaultTo { get; set; } = [];
+
+    /// <summary>Addresses pre-filled in the Cc list of every report email.</summary>
+    public IReadOnlyList<string> DefaultCc { get; set; } = [];
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(Host) && !string.IsNullOrWhiteSpace(FromAddress);
 }
