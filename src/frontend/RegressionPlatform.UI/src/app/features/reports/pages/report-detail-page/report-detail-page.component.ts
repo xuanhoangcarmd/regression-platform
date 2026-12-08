@@ -30,8 +30,10 @@ import { ReportAiAnalysisComponent } from '../../components/report-ai-analysis/r
 import { ReportPerformanceChartsComponent } from '../../components/report-performance-charts/report-performance-charts.component';
 import { ReportPerformanceStatsComponent } from '../../components/report-performance-stats/report-performance-stats.component';
 import { ReportResponseTrendComponent } from '../../components/report-response-trend/report-response-trend.component';
+import { IReportExportRequest } from '../../components/report-export-options/report-export-options.component';
+import { IReportEmailSendResult } from '../../models/report-email.model';
 import { ReportEmailModalComponent } from '../modals/report-email-modal/report-email-modal.component';
-import { IReportExportRequest, ReportExportModalComponent } from '../modals/report-export-modal/report-export-modal.component';
+import { ReportExportModalComponent } from '../modals/report-export-modal/report-export-modal.component';
 
 type ReportTab = 'summary' | 'ai' | 'distribution' | 'activity';
 
@@ -123,6 +125,18 @@ export class ReportDetailPageComponent {
 
   protected readonly exportOpen = signal(false);
   protected readonly emailOpen = signal(false);
+  /** Short-lived confirmation after a report email was sent (shown next to the actions). */
+  protected readonly emailStatus = signal<string | null>(null);
+  private emailStatusTimer: ReturnType<typeof setTimeout> | null = null;
+
+  protected onEmailSent(result: IReportEmailSendResult): void {
+    const cc = result.ccCount > 0 ? ` (cc ${result.ccCount})` : '';
+    this.emailStatus.set(`Email sent to ${result.recipientCount} recipient${result.recipientCount === 1 ? '' : 's'}${cc}`);
+    if (this.emailStatusTimer) {
+      clearTimeout(this.emailStatusTimer);
+    }
+    this.emailStatusTimer = setTimeout(() => this.emailStatus.set(null), 8000);
+  }
 
   /**
    * True while THIS report's export is generating. Read from the export service (a root singleton), so
@@ -179,7 +193,12 @@ export class ReportDetailPageComponent {
         this.reportData.set(report);
       });
 
-    this.destroyRef.onDestroy(() => this.revokePdf());
+    this.destroyRef.onDestroy(() => {
+      this.revokePdf();
+      if (this.emailStatusTimer) {
+        clearTimeout(this.emailStatusTimer);
+      }
+    });
   }
 
   protected statusTone(status: ReportStatus): StatusTone {

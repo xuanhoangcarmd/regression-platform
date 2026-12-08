@@ -85,7 +85,17 @@ public sealed class GetReportByIdQueryHandler(
             report.BreakingApiCount,
             report.GeneratedDate,
             report.CreatedDate,
-            apis
+            apis,
+            report.RunASprint,
+            report.RunBSprint,
+            report.RunAEnvironment,
+            report.RunBEnvironment,
+            report.RunADescription,
+            report.RunBDescription,
+            report.RunALanguage,
+            report.RunBLanguage,
+            report.RunADate,
+            report.RunBDate
         );
         return Result<ReportDetailResponse>.Success(response);
     }

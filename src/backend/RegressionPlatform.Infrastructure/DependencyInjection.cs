@@ -16,6 +16,7 @@ using RegressionPlatform.Application.Features.Runs;
 using RegressionPlatform.Infrastructure.Ai;
 using RegressionPlatform.Infrastructure.Ai.Providers;
 using RegressionPlatform.Infrastructure.BackgroundJobs;
+using RegressionPlatform.Infrastructure.Email;
 using RegressionPlatform.Infrastructure.Persistence;
 using RegressionPlatform.Infrastructure.Persistence.Repositories;
 using RegressionPlatform.Infrastructure.Security;
@@ -29,6 +30,21 @@ namespace RegressionPlatform.Infrastructure;
 /// </summary>
 public static class DependencyInjection
 {
+    /// <summary>An address list from config: either a JSON array or one string with comma / semicolon separators.</summary>
+    private static IReadOnlyList<string> ReadAddresses(IConfigurationSection section)
+    {
+        var values = section.GetChildren().Select(child => child.Value).ToList();
+        if (values.Count == 0 && section.Value is not null)
+        {
+            values = [.. section.Value.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries)];
+        }
+        return values
+            .Select(value => value?.Trim() ?? string.Empty)
+            .Where(value => value.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<IDbConnectionFactory, SqlConnectionFactory>();
@@ -82,6 +98,26 @@ public static class DependencyInjection
             }
             client.Timeout = TimeSpan.FromSeconds(payloadGeneratorOptions.TimeoutSeconds);
         });
+
+        // Outgoing mail (report "Send Mail"): SMTP settings from the Email section; delivery stays disabled
+        // (the UI shows a notice) until Email:Host and Email:FromAddress are set.
+        var emailSection = configuration.GetSection(EmailOptions.SectionName);
+        var emailOptions = new EmailOptions
+        {
+            Host = emailSection["Host"] ?? string.Empty,
+            Port = int.TryParse(emailSection["Port"], out var smtpPort) ? smtpPort : 587,
+            Security = emailSection["Security"] ?? "Auto",
+            UserName = emailSection["UserName"],
+            Password = emailSection["Password"],
+            FromAddress = emailSection["FromAddress"] ?? string.Empty,
+            FromName = emailSection["FromName"] ?? "Regression Platform",
+            MaxAttachmentMb = int.TryParse(emailSection["MaxAttachmentMb"], out var maxAttachmentMb) ? maxAttachmentMb : 25,
+            TimeoutSeconds = int.TryParse(emailSection["TimeoutSeconds"], out var smtpTimeout) ? smtpTimeout : 60,
+            DefaultTo = ReadAddresses(emailSection.GetSection("DefaultTo")),
+            DefaultCc = ReadAddresses(emailSection.GetSection("DefaultCc")),
+        };
+        services.AddSingleton(emailOptions);
+        services.AddScoped<IEmailSender, SmtpEmailSender>();
 
         // Compare execution (background worker): queue + engine.
         services.AddSingleton<CompareExecutionQueue>();

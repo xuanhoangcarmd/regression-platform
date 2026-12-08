@@ -45,7 +45,10 @@ export interface IReportApiStat {
   breakingCount: number;
 }
 
-/** Report detail (Summary tab): the snapshot header + the compare's per-API breakdown. */
+/**
+ * Report detail (Summary tab): the snapshot header + the compare's per-API breakdown, plus the compared
+ * runs' sprint / environment / description (header + report email).
+ */
 export interface IReportDetail {
   id: number;
   compareJobId: number;
@@ -68,6 +71,18 @@ export interface IReportDetail {
   generatedDate: string;
   createdDate: string;
   apis: IReportApiStat[];
+  runASprint: string | null;
+  runBSprint: string | null;
+  runAEnvironment: string;
+  runBEnvironment: string;
+  runADescription: string | null;
+  runBDescription: string | null;
+  /** Effective API language of each run (its override, else the environment configuration's language header). */
+  runALanguage: string | null;
+  runBLanguage: string | null;
+  /** When each run executed (start time, else creation date), ISO string. */
+  runADate: string;
+  runBDate: string;
 }
 
 /** Payload to generate (or regenerate) a report from a Completed compare. */

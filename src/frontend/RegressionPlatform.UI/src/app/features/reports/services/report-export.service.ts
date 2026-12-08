@@ -26,6 +26,8 @@ export type TestResultsOutput = 'excel' | 'file';
 export interface IReportExportOptions {
   includeCharts: boolean;
   includeDetailed: boolean;
+  /** PDF only: add the compare's distinct change patterns (the Compare page's AI Insights tab), one table per API. */
+  includeChangePatterns?: boolean;
   /** Include the persisted AI summary (never triggers a fresh AI run). */
   includeAiSummary: boolean;
   /** Excel only: add a "Full API" sheet listing every request's fields per row (change type + values). */
@@ -51,6 +53,12 @@ export interface IReportExportOptions {
   liveDataContextRules?: ILiveDataContextRule[];
   /** Live Data Result only: one workbook per API (each in its own folder of the ZIP) instead of one for all. */
   liveDataSplitByApi?: boolean;
+}
+
+/** A built export: the file content and the name it is saved (or attached) under. */
+export interface IReportExportFile {
+  blob: Blob;
+  fileName: string;
 }
 
 /** Distribution categories with their canvas/Excel colours (hex). */
@@ -84,13 +92,27 @@ export class ReportExportService {
    */
   readonly exportingReportIds = signal<ReadonlySet<number>>(new Set<number>());
 
-  /** Runs the export, tracking the report as "generating" until the file is ready (or it fails). */
-  export(
+  /** Runs the export and downloads the file, tracking the report as "generating" until it is ready (or fails). */
+  async export(
     format: ReportExportFormat,
     report: IReportDetail,
     context: IReportPdfContext,
     options: IReportExportOptions,
   ): Promise<void> {
+    const file = await this.build(format, report, context, options);
+    this.downloadBlob(file.blob, file.fileName);
+  }
+
+  /**
+   * Builds the export file without downloading it (e.g. to attach it to an email). Tracks the report as
+   * "generating" while it runs, like {@link export}.
+   */
+  build(
+    format: ReportExportFormat,
+    report: IReportDetail,
+    context: IReportPdfContext,
+    options: IReportExportOptions,
+  ): Promise<IReportExportFile> {
     this.setExporting(report.id, true);
     return this.run(format, report, context, options).finally(() => this.setExporting(report.id, false));
   }
@@ -112,7 +134,7 @@ export class ReportExportService {
     report: IReportDetail,
     context: IReportPdfContext,
     options: IReportExportOptions,
-  ): Promise<void> {
+  ): Promise<IReportExportFile> {
     // Reuse the already-stored AI analysis only (never triggers a fresh AI run).
     const ai = options.includeAiSummary && format !== 'testresults' && format !== 'livedata'
       ? await firstValueFrom(this.aiService.getStoredAnalysis(report.id))
@@ -120,43 +142,38 @@ export class ReportExportService {
 
     switch (format) {
       case 'pdf':
-        this.exportPdf(report, context, options, ai);
-        break;
+        return this.buildPdf(report, context, options, ai);
       case 'excel':
-        await this.buildExcel(report, context, options, ai);
-        break;
+        return this.buildExcel(report, context, options, ai);
       case 'testresults':
-        await this.buildTestResults(report, options.testResultsOutput);
-        break;
+        return this.buildTestResults(report, options.testResultsOutput);
       case 'livedata':
-        await this.buildLiveDataResult(
+        return this.buildLiveDataResult(
           report,
           context,
           options.liveDataSplitRequest ?? false,
           options.liveDataContextRules ?? [],
           options.liveDataSplitByApi ?? false,
         );
-        break;
       case 'json':
-        await this.buildJson(report, context, options, ai);
-        break;
+        return this.buildJson(report, context, options, ai);
     }
   }
 
-  private exportPdf(
+  private async buildPdf(
     report: IReportDetail,
     context: IReportPdfContext,
     options: IReportExportOptions,
     ai: IReportAiAnalysis | null,
-  ): void {
-    const url = this.pdf.buildObjectUrl(
+  ): Promise<IReportExportFile> {
+    const changeSummary = options.includeChangePatterns ? await this.fetchChangeSummary(report.compareJobId) : null;
+    const blob = this.pdf.buildBlob(
       report,
       context,
-      { includeCharts: options.includeCharts, includeDetailed: options.includeDetailed },
+      { includeCharts: options.includeCharts, includeDetailed: options.includeDetailed, changeSummary },
       ai,
     );
-    this.downloadUrl(url, `${displayReportId(report.id)}.pdf`);
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    return { blob, fileName: `${displayReportId(report.id)}.pdf` };
   }
 
   // ---------------- Excel (ExcelJS) ----------------
@@ -166,7 +183,7 @@ export class ReportExportService {
     context: IReportPdfContext,
     options: IReportExportOptions,
     ai: IReportAiAnalysis | null,
-  ): Promise<void> {
+  ): Promise<IReportExportFile> {
     const workbook = new Workbook();
     workbook.creator = 'Regression Platform';
     workbook.created = new Date();
@@ -200,7 +217,7 @@ export class ReportExportService {
     const blob = new Blob([buffer], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });
-    this.downloadBlob(blob, `${displayReportId(report.id)}.xlsx`);
+    return { blob, fileName: `${displayReportId(report.id)}.xlsx` };
   }
 
   private buildSummarySheet(
@@ -889,7 +906,7 @@ export class ReportExportService {
    * A second sheet lists every field change (one row each). In 'file' mode the request/response bodies
    * are written to TestCase_*.txt files and the cells link to them; everything ships as one ZIP.
    */
-  private async buildTestResults(report: IReportDetail, output: TestResultsOutput): Promise<void> {
+  private async buildTestResults(report: IReportDetail, output: TestResultsOutput): Promise<IReportExportFile> {
     // Sorted by Title (natural order, so "TC2" comes before "TC10"); API name / id only break ties.
     const rows = [...(await firstValueFrom(this.compareApi.getTestResults(report.compareJobId)))].sort(
       (a, b) =>
@@ -946,11 +963,10 @@ export class ReportExportService {
     const name = `${displayReportId(report.id)}-test-results`;
     const buffer = await workbook.xlsx.writeBuffer();
     if (!files) {
-      this.downloadBlob(
-        new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-        `${name}.xlsx`,
-      );
-      return;
+      return {
+        blob: new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+        fileName: `${name}.xlsx`,
+      };
     }
 
     // ZIP: the workbook at the root + files/TestCase_*.txt, so the relative links resolve once extracted.
@@ -961,7 +977,7 @@ export class ReportExportService {
       folder.file(fileName, content);
     }
     const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
-    this.downloadBlob(blob, `${name}.zip`);
+    return { blob, fileName: `${name}.zip` };
   }
 
   /** "Field Changes" sheet — one row per field change of every Changed request (full values, no cap per request). */
@@ -1075,7 +1091,7 @@ export class ReportExportService {
     splitRequest: boolean,
     contextRules: ILiveDataContextRule[],
     splitByApi: boolean,
-  ): Promise<void> {
+  ): Promise<IReportExportFile> {
     // Same ordering as the other exports: Title (natural), API / id only break ties — Index follows it.
     const rows = [...(await firstValueFrom(this.compareApi.getTestResults(report.compareJobId)))].sort(
       (a, b) =>
@@ -1116,7 +1132,7 @@ export class ReportExportService {
       }
     }
     const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
-    this.downloadBlob(blob, `${name}.zip`);
+    return { blob, fileName: `${name}.zip` };
   }
 
   /**
@@ -1394,7 +1410,7 @@ export class ReportExportService {
     context: IReportPdfContext,
     options: IReportExportOptions,
     ai: IReportAiAnalysis | null,
-  ): Promise<void> {
+  ): Promise<IReportExportFile> {
     const total = report.totalRequest;
     const changeRate = (api: IReportApiStat): number =>
       api.requestCount > 0 ? (api.changedCount + api.addedCount + api.removedCount) / api.requestCount : 0;
@@ -1485,7 +1501,7 @@ export class ReportExportService {
     }
 
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    this.downloadBlob(blob, `${displayReportId(report.id)}.json`);
+    return { blob, fileName: `${displayReportId(report.id)}.json` };
   }
 
   // ---------------- shared ----------------
@@ -1520,15 +1536,11 @@ export class ReportExportService {
 
   private downloadBlob(blob: Blob, fileName: string): void {
     const url = URL.createObjectURL(blob);
-    this.downloadUrl(url, fileName);
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-  }
-
-  private downloadUrl(url: string, fileName: string): void {
     const anchor = document.createElement('a');
     anchor.href = url;
     anchor.download = fileName;
     anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
 
   private formatDate(iso: string): string {

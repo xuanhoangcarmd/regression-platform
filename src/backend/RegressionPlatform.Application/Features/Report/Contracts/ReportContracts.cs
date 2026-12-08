@@ -43,8 +43,9 @@ public sealed record ReportListItem(
 );
 
 /// <summary>
-/// Full report row incl. ownership/link fields (for the detail handler). NOTE: column order must
-/// match this constructor (Dapper binds positionally).
+/// Full report row incl. ownership/link fields (for the detail handler) and the compared runs'
+/// sprint / environment / description (shown in the detail header and the report email). NOTE: column
+/// order must match this constructor (Dapper binds positionally).
 /// </summary>
 public sealed record ReportSummary(
     long Id,
@@ -68,7 +69,17 @@ public sealed record ReportSummary(
     int TotalApis,
     int BreakingApiCount,
     DateTime GeneratedDate,
-    DateTime CreatedDate
+    DateTime CreatedDate,
+    string? RunASprint,
+    string? RunBSprint,
+    string RunAEnvironment,
+    string RunBEnvironment,
+    string? RunADescription,
+    string? RunBDescription,
+    string? RunALanguage,
+    string? RunBLanguage,
+    DateTime RunADate,
+    DateTime RunBDate
 );
 
 /// <summary>Per-API breakdown for a report (compare stats + a breaking-change count for the API).</summary>
@@ -174,7 +185,8 @@ public sealed record ReportPerformanceStatsResponse(
 
 /// <summary>
 /// Report detail (Summary tab): the report snapshot header + the compare's per-API breakdown
-/// (the client derives the Top-5-by-change% and the distribution from these).
+/// (the client derives the Top-5-by-change% and the distribution from these), plus the compared
+/// runs' sprint / environment / description for the header and the report email.
 /// </summary>
 public sealed record ReportDetailResponse(
     long Id,
@@ -197,5 +209,17 @@ public sealed record ReportDetailResponse(
     int BreakingApiCount,
     DateTime GeneratedDate,
     DateTime CreatedDate,
-    IReadOnlyList<ReportApiStat> Apis
+    IReadOnlyList<ReportApiStat> Apis,
+    string? RunASprint,
+    string? RunBSprint,
+    string RunAEnvironment,
+    string RunBEnvironment,
+    string? RunADescription,
+    string? RunBDescription,
+    /// <summary>Effective API language of each run: its override, else the environment configuration's language header.</summary>
+    string? RunALanguage,
+    string? RunBLanguage,
+    /// <summary>When each run executed (its start time, else its creation date).</summary>
+    DateTime RunADate,
+    DateTime RunBDate
 );

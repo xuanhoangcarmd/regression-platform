@@ -35,7 +35,7 @@ the current schema; business/architecture docs may describe planned features mar
 | **AI summary persistence** (AIAnalysis entity) | `business/AIAnalysis.md`, `architecture/AIArchitecture.md` | No `AIAnalysis` table |
 | **Full audit** (`CreatedBy`, `UpdatedBy`) | `docs/rules/database/*` (target standard) | Only `CreatedDate` (+ `UpdatedDate` on Api); no `CreatedBy`/`UpdatedBy` |
 | **Run environment** (DEV/QA/UAT/PROD per run) | `business/RegressionRun.md`, `business/ProjectManagement.md` | `Run` has no `Environment` column |
-| **Report AI summary / export (PDF/Excel/CSV) / email / share / activity** | `business/Reports.md`, report page mockups | `Report` table exists (Phase 1); these later phases are not implemented (no AI/SMTP/export services) |
+| **Report share / activity** | `business/Reports.md`, report page mockups | `Report` table exists (Phase 1); AI summary, export and **email (SMTP, `Email` config section)** are implemented; share and the activity timeline are not |
 
 When implementing any of these, update the schema first, then move the row to "Implemented"
 and remove the "Planned" banners from the relevant docs.
